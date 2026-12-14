@@ -240,7 +240,7 @@ export class iRobotPlatformAccessory {
                     this.configureRoomba();
                 }
             });
-        } catch (err) {
+        } catch {
             this.platform.log.error('Fatal error connecting to Roomba:', this.device.name);
         }
     }

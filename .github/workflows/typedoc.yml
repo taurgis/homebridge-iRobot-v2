@@ -24,12 +24,12 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
       - name: Setup node
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '16.x'
+          node-version: '22.x'
 
       - name: Remove Old Documentation
         run: rm -r docs
@@ -38,7 +38,7 @@ jobs:
         run: mkdir docs
 
       - name: Install Dependencies
-        run: npm install && npm install typedoc --save-dev
+        run: npm ci
       - name: Generate Javadoc
         run: npx typedoc --out docs src/*
 
