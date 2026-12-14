@@ -7,7 +7,7 @@ import { expectStays, logSince, mock, phase, service, setValue, sleep, value, wa
 
 const ROBOT = 'Mock Roomba';
 const STUCK = 'Mock Roomba Stuck';
-const BATTERY = 'Mock Roomba\'s Battery';
+const BATTERY = 'Mock Roomba Battery';
 const FAN = { active: 'Active', state: 'CurrentFanState' };
 
 const isActive = async () => value(ROBOT, FAN.active);

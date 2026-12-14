@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
-const SKIP_DIRS = new Set(['.git', 'dist', 'node_modules', '.thinkrail']);
+const SKIP_DIRS = new Set(['.git', 'dist', 'docs', 'node_modules', '.thinkrail']);
 const SPEC_PATH = /^specs\//;
 const SPEC_ROOT_FILES = new Set(['goal-and-requirements.md', 'architecture.md']);
 

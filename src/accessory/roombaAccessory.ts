@@ -82,7 +82,7 @@ export class RoombaAccessory {
         }
 
         this.addBinServices();
-        this.batteryService = this.addService(this.platform.Service.Battery, `${robot.name}'s Battery`, 'Battery-Service');
+        this.batteryService = this.addService(this.platform.Service.Battery, `${robot.name} Battery`, 'Battery-Service');
 
         if (!this.platform.config.hideStuckSensor) {
             this.stuckSensor = this.addService(this.platform.Service.MotionSensor, `${robot.name} Stuck`, 'Stuck-MotionSensor');
@@ -163,13 +163,13 @@ export class RoombaAccessory {
         const name = this.robot.name;
 
         if (this.binSensorTypes.includes('filter')) {
-            this.binFilterService = this.addService(Service.FilterMaintenance, `${name}'s Bin Filter`, 'Filter-Bin');
+            this.binFilterService = this.addService(Service.FilterMaintenance, `${name} Bin Filter`, 'Filter-Bin');
         }
         if (this.binSensorTypes.includes('contact')) {
-            this.binContactService = this.addService(Service.ContactSensor, `${name}'s Bin Contact Sensor`, 'Contact-Bin');
+            this.binContactService = this.addService(Service.ContactSensor, `${name} Bin Contact`, 'Contact-Bin');
         }
         if (this.binSensorTypes.includes('motion')) {
-            this.binMotionService = this.addService(Service.MotionSensor, `${name}'s Bin Motion Sensor`, 'Motion-Bin');
+            this.binMotionService = this.addService(Service.MotionSensor, `${name} Bin Motion`, 'Motion-Bin');
         }
     }
 
@@ -200,6 +200,9 @@ export class RoombaAccessory {
 
         this.binFilterService?.getCharacteristic(Characteristic.FilterChangeIndication)
             .onGet(() => this.readWhenConnected(() => this.hap.filterIndication(state().isBinFull)));
+        // Without a life level the Homebridge UI and some Home apps show an empty "%". The bin is either usable or full.
+        this.binFilterService?.getCharacteristic(Characteristic.FilterLifeLevel)
+            .onGet(() => this.readWhenConnected(() => this.hap.filterLifeLevel(state().isBinFull)));
         this.binContactService?.getCharacteristic(Characteristic.ContactSensorState)
             .onGet(() => this.readWhenConnected(() => this.hap.contactState(state().isBinFull)));
         this.binMotionService?.getCharacteristic(Characteristic.MotionDetected)
@@ -295,6 +298,7 @@ export class RoombaAccessory {
         }
 
         this.binFilterService?.updateCharacteristic(Characteristic.FilterChangeIndication, this.hap.filterIndication(state.isBinFull));
+        this.binFilterService?.updateCharacteristic(Characteristic.FilterLifeLevel, this.hap.filterLifeLevel(state.isBinFull));
         this.binContactService?.updateCharacteristic(Characteristic.ContactSensorState, this.hap.contactState(state.isBinFull));
         this.binMotionService?.updateCharacteristic(Characteristic.MotionDetected, state.isBinFull);
         this.stuckSensor?.updateCharacteristic(Characteristic.MotionDetected, state.isStuck);

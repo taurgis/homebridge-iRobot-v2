@@ -86,7 +86,7 @@ export async function expectStays(description, probe, holdMs = 6000) {
 
 export const accessories = () => api('/api/accessories');
 
-/** Find one HomeKit service by its name, for example `Roomba j7` or `Roomba j7's Battery`. */
+/** Find one HomeKit service by its name, for example `Roomba j7` or `Roomba j7 Battery`. */
 export async function service(name) {
     return (await accessories()).find((a) => a.serviceName === name);
 }

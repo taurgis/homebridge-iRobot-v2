@@ -204,7 +204,8 @@ function handleControl(request, response, parts) {
             }
             send(200, result);
         } catch (error) {
-            send(400, { error: String(error) });
+            console.error('control request failed:', error);
+            send(400, { error: 'Bad request: check the route, the JSON body and its values.' });
         }
     });
 }

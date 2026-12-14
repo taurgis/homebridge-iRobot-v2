@@ -44,5 +44,9 @@ platform alias and the plugin name (`homebridge-irobot-v2`); both must match `pa
 
 - The platform does no robot I/O itself. Discovery is [[discovery]]; everything after that is
   [[accessory]].
-- Cached accessories whose robot was not found in this run are left alone, by decision D9 in
-  [[architecture]]. There is no clean-up of robots that were deleted from the iRobot account.
+- Cached accessories whose robot was not found in this run (offline) are left alone, by decision D9 in
+  [[architecture]].
+- **Removal.** With `manualDiscovery`, the config is the full list, so before discovery the platform
+  unregisters every cached accessory whose UUID is not made from a configured `blid`. A configured but
+  offline robot keeps its accessory. With a cloud login nothing is removed: a failed login returns no
+  robots and must not wipe the HomeKit setup. Robots deleted from the iRobot account stay cached.

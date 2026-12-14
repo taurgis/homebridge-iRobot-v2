@@ -27,6 +27,7 @@ function setup(config: object) {
         hap: { Service: {}, Characteristic: {}, uuid: { generate: (blid: string) => `uuid-${blid}` } },
         on: vi.fn(),
         registerPlatformAccessories: vi.fn(),
+        unregisterPlatformAccessories: vi.fn(),
         updatePlatformAccessories: vi.fn(),
         platformAccessory: class {
             context: Record<string, unknown> = {};
@@ -90,7 +91,7 @@ describe('platform', () => {
 
     it('restores a cached accessory with the same uuid and refreshes its robot details', async () => {
         mocks.getRoombas.mockResolvedValue([robot('Kitchen', 'B1')]);
-        const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true });
+        const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true, roombas: [robot('Kitchen', 'B1')] });
         const cached = { UUID: 'uuid-B1', displayName: 'Old name', context: { device: { ip: '10.0.0.99' } } };
 
         platform.configureAccessory(cached as unknown as PlatformAccessory);
@@ -100,6 +101,39 @@ describe('platform', () => {
         expect(cached.context.robot).toMatchObject({ ip: '10.0.0.1' });
         expect(cached.context).not.toHaveProperty('device'); // the old name is removed
         expect(api.updatePlatformAccessories).toHaveBeenCalledWith([cached]);
+    });
+
+    it('removes the cached accessory of a robot that is no longer in the manual config', async () => {
+        mocks.getRoombas.mockResolvedValue([robot('Kitchen', 'B1')]);
+        const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true, roombas: [robot('Kitchen', 'B1')] });
+        const kept = { UUID: 'uuid-B1', displayName: 'Kitchen', context: {} };
+        const gone = { UUID: 'uuid-B2', displayName: 'Old robot', context: {} };
+
+        platform.configureAccessory(kept as unknown as PlatformAccessory);
+        platform.configureAccessory(gone as unknown as PlatformAccessory);
+        await platform.discoverDevices();
+
+        expect(api.unregisterPlatformAccessories).toHaveBeenCalledWith(expect.any(String), expect.any(String), [gone]);
+    });
+
+    it('keeps the accessory of a configured robot that is offline', async () => {
+        mocks.getRoombas.mockResolvedValue([]);
+        const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true, roombas: [robot('Kitchen', 'B1')] });
+
+        platform.configureAccessory({ UUID: 'uuid-B1', displayName: 'Kitchen', context: {} } as unknown as PlatformAccessory);
+        await platform.discoverDevices();
+
+        expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
+    });
+
+    it('never removes accessories after a cloud login, which can fail', async () => {
+        mocks.getRoombas.mockResolvedValue([]);
+        const { platform, api } = setup({ name: 'iRobot', email: 'a@b.c', password: 'pw' });
+
+        platform.configureAccessory({ UUID: 'uuid-B1', displayName: 'Kitchen', context: {} } as unknown as PlatformAccessory);
+        await platform.discoverDevices();
+
+        expect(api.unregisterPlatformAccessories).not.toHaveBeenCalled();
     });
 
     it('turns room support off for every robot with disableMultiRoom', async () => {

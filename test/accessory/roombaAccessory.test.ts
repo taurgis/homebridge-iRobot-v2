@@ -45,6 +45,7 @@ describe('reading from HomeKit', () => {
         h.emitState(robotState({ phase: 'run', batPct: 5, bin: { full: true } }));
 
         expect(await h.read(Service.FilterMaintenance, Characteristic.FilterChangeIndication)).toBe(Characteristic.FilterChangeIndication.CHANGE_FILTER);
+        expect(await h.read(Service.FilterMaintenance, Characteristic.FilterLifeLevel)).toBe(0);
         expect(await h.read(Service.ContactSensor, Characteristic.ContactSensorState)).toBe(Characteristic.ContactSensorState.CONTACT_NOT_DETECTED);
         expect(await h.read(Service.MotionSensor, Characteristic.MotionDetected, 'Motion-Bin')).toBe(true);
         expect(await h.read(Service.Battery, Characteristic.StatusLowBattery)).toBe(Characteristic.StatusLowBattery.BATTERY_LEVEL_LOW);
@@ -300,7 +301,7 @@ describe('cached services', () => {
         const second = createHarness({}, { name: 'New name' }, first.hapAccessory as never);
 
         expect(second.service(Service.Battery, 'Battery-Service')).toBe(battery);
-        expect(battery.displayName).toBe('New name\'s Battery');
+        expect(battery.displayName).toBe('New name Battery');
         expect(first.hapAccessory.services.filter(s => s.UUID === Service.Battery.UUID)).toHaveLength(1);
     });
 
