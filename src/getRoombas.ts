@@ -43,7 +43,7 @@ export function getRoombas(email: string, password: string, log: Logger, config:
                 robot.ip = robotInfo.ip;
                 delete robotInfo.ip;
                 robot.model = getModel(robotInfo.sku);
-                robot.multiRoom = getMultiRoom(robot.model);
+                robot.multiRoom = getMultiRoom(robot.model, robotInfo.cap);
                 robot.info = robotInfo;
 
                 goodRoombas.push(robot);
@@ -67,11 +67,14 @@ export function getRoombas(email: string, password: string, log: Logger, config:
     return goodRoombas;
 }
 
-function getModel(sku: string):string {
+export function getModel(sku: string): string {
     switch (sku.charAt(0)) {
         case 'j':
         case 'i':
         case 's':
+        case 'c':
+        case 'x':
+        case 'm':
             return sku.substring(0, 2);
         case 'R':
             return sku.substring(1, 4);
@@ -79,7 +82,21 @@ function getModel(sku: string):string {
             return sku;
     }
 }
-function getMultiRoom(model:string) {
+/**
+ * Decide whether a robot can clean room by room.
+ *
+ * The robot announces this itself: its discovery reply lists capabilities, and `maps: 1` means it keeps maps.
+ * That works for models this plugin has never seen. Older firmware may omit `cap`, so without it the
+ * decision falls back to the model number.
+ *
+ * @param model - Model name derived from the sku, for example `i7`
+ * @param cap - The `cap` object from the discovery reply, when there is one
+ */
+export function getMultiRoom(model: string, cap?: unknown): boolean {
+    if (cap && typeof cap === 'object' && 'maps' in cap) {
+        return (cap as { maps?: number }).maps === 1;
+    }
+
     switch (model.charAt(0)) {
         case 's':
         case 'j':
