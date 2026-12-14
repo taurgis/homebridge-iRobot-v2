@@ -2,10 +2,10 @@
 id: config
 type: module-design
 title: Config — options, schema and defaults
-status: draft
+status: active
 parent: architecture
 references: [custom-ui]
-tags: [config.schema.json, test/configSchema.test.ts]
+tags: [config.schema.json, test/configSchema.test.ts, src/offAction.ts]
 ---
 
 # Config
@@ -14,7 +14,8 @@ tags: [config.schema.json, test/configSchema.test.ts]
 
 `config.schema.json` describes the plugin's options for the Homebridge UI form and is the contract
 with users who edit `config.json` by hand. `test/configSchema.test.ts` checks that it is valid and
-accepts or rejects the configurations below.
+accepts or rejects the configurations below. The settings form and the code must agree on every value: a
+choice the form offers must pass the schema and must be understood by the code.
 
 ## Rules
 
@@ -31,23 +32,26 @@ accepts or rejects the configurations below.
 | --- | --- | --- |
 | `name` (required) | `iRobot` | name in logs |
 | `email`, `password` | – | iRobot cloud login for discovery ([[discovery]]) |
-| `manualDiscovery`, `roombas[]` | `false` | robots typed in; each needs `name`, `blid`, `password`; with `autoConfig: false` also `ip`, `model`, `multiRoom`, `info` |
+| `manualDiscovery`, `roombas[]` | `false` | robots typed in; each needs `name`, `blid`, `password`; with `autoConfig: false` also `ip` and `model` (or `info.sku`); `multiRoom` and `info` are optional |
 | `accessoryType` | `fan` | `fan` or `switch` ([[accessory]]) |
 | `fanSpeed` | `true` | show the cleaning power slider ([[cleaning-power]]) |
-| `lowBattery` | `20` | percent below which charging robots warn |
+| `lowBattery` | `20` | percent below which a robot that is not charging warns; `0` never warns |
 | `offAction` | `pause:dock` | what *off* does ([[accessory]]) |
 | `status` | `auto` | when HomeKit shows the robot active |
 | `eveStatus` | `auto` | when Eve shows it inactive |
-| `bin` | `filter:contact` | bin-full sensors |
+| `bin` | `filter:contact` | bin-full sensors (`none` for no sensors) |
 | `ignoreMultiRoomBin` | `true` | no bin sensors on robots with rooms |
 | `hideStuckSensor` | `false` | hide the stuck sensor |
 | `disableMultiRoom` | `false` | no room switches |
 
-`status` and `eveStatus` also accept `key:value` and `inverted:key:value` patterns, `true` and
-`false` (see [[accessory]]).
+`status` and `eveStatus` also accept `key:value` and `inverted:key:value` patterns, and `true` and
+`false` (see [[accessory]]). The schema types them as strings, so the form writes the *text* "true"
+or "false"; the code accepts the text and real booleans. `info.ver` (the robot's protocol version)
+is 2 or 3.
 
 ## Accepted configurations (tested)
 
 - Manual discovery with a robot that has name, BLID and password.
 - Cloud login (e-mail and password) with no `roombas` list.
-- Rejected: a robot without credentials.
+- Rejected: a robot without credentials, a protocol version outside 2 to 3.
+- Every choice the form offers for `status` and `eveStatus` passes the schema.

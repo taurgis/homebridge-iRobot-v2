@@ -23,7 +23,7 @@ area you touch (see the **spec-graph** skill). A change to what the plugin does 
 | `npm run build` | Compiles to `dist/` (CommonJS) |
 | `node scripts/spec-graph-check.mjs` | The spec graph is valid |
 
-CI runs the first four on Node 20, 22 and 24. Run them all before you push.
+CI runs all five on Node 20, 22, 24 and 26. Run them all before you push.
 
 ## Rules that are easy to break
 
@@ -31,8 +31,11 @@ CI runs the first four on Node 20, 22 and 24. Run them all before you push.
   `test/configSchema.test.ts`. Use a `required` array, never a boolean `required` flag. Every
   optional option read in `src/` needs a fallback equal to the schema default, because users who
   write `config.json` by hand leave options out.
-- **Cached accessories.** Homebridge stores HomeKit services on disk. If you change a service type,
-  remove the old service in code (see `getMainService`), or users get duplicate tiles.
+- **Cached accessories.** Homebridge stores HomeKit services on disk. Find services by their
+  subtype with `findOrAddService`, never by display name: the name holds the robot's name, and a
+  renamed robot would otherwise add a second service with the same subtype, which HomeKit rejects.
+  If you change a service type, remove the old service in code (see `getMainService`), or users
+  get duplicate tiles.
 - **Mock first.** Add the behaviour to `tools/mock-roomba/` when you add a command or state field
   the plugin relies on, and base it on public sources (dorita980, Roomba980-Python, roombapy, Home
   Assistant). Say in the mock where a value is a guess.

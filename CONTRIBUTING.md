@@ -4,16 +4,17 @@ This plugin lets Homebridge control iRobot Roomba and Braava robots. You can dev
 
 ## What you need
 
-- Node.js 20.19 or newer (22 or 24 recommended)
+- Node.js 20.19 or newer (22, 24 or 26 also work; CI tests all four)
 - Docker with Compose, only if you want to run the full setup
 
 Install the dependencies once with `npm ci`.
 
-## The four checks
+## The five checks
 
 CI runs these on every pull request. Run them locally before you push:
 
 ```sh
+node scripts/spec-graph-check.mjs   # the spec files link up correctly (see AGENTS.md)
 npm run lint        # code style (ESLint)
 npm run typecheck   # TypeScript types, no output files
 npm test            # unit and mock-robot tests (vitest)

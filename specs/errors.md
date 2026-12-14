@@ -2,10 +2,10 @@
 id: errors
 type: submodule-design
 title: Errors — robot error codes in the log
-status: draft
+status: active
 parent: accessory
 references: [rooms, mock-roomba]
-tags: [src/errors.ts]
+tags: [src/errors.ts, test/plugin.test.ts]
 ---
 
 # Errors
@@ -26,4 +26,10 @@ text the iRobot app shows, so a user reading the Homebridge log learns what is w
 - Error 32 (`ERROR_SMART_MAP`) gets its own text: the saved map version was out of date, it has
   been refreshed, try again ([[rooms]]).
 - Errors only reach the log. They do not change any HomeKit characteristic, except that a stuck robot
-  (`phase: stuck`) turns the stuck sensor on ([[accessory]]).
+  (`phase: stuck`) turns the stuck sensor on ([[accessory]]). This is a decision: HomeKit has no
+  good place to show an error code, and the log keeps the text for support requests.
+- A state message without an error field counts as code 0.
+
+## Checked by
+
+`test/plugin.test.ts` (log once, recovery, text lookup).

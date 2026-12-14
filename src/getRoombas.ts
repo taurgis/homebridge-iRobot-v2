@@ -1,6 +1,28 @@
 import { spawnSync } from 'child_process';
 import { Logger, PlatformConfig } from 'homebridge';
 
+/** The cloud login makes two HTTPS calls; it should never take this long. */
+const CLOUD_LOGIN_TIMEOUT_MS = 60_000;
+
+/** The address lookup tries up to 5 times with 5 seconds each (see `scripts/getRoombaIP.js`), plus some margin. */
+const ADDRESS_LOOKUP_TIMEOUT_MS = 40_000;
+
+/**
+ * Run one of the discovery scripts and return what it printed.
+ *
+ * The script runs with the same Node that runs Homebridge (`process.execPath`), so it also works when `node` is not on the PATH.
+ * A script that does not finish in time is stopped.
+ *
+ * @param script - File name in `scripts/`
+ * @param args - Arguments for the script
+ * @param timeout - Milliseconds before the script is stopped
+ */
+function runScript(script: string, args: string[], timeout: number): { stdout: string, stderr: string } {
+    const result = spawnSync(process.execPath, [__dirname + '/scripts/' + script, ...args], { timeout });
+
+    return { stdout: result.stdout?.toString() ?? '', stderr: result.stderr?.toString() ?? '' };
+}
+
 export function getRoombas(email: string, password: string, log: Logger, config: PlatformConfig): Robot[] {
     let robots: Robot[] = [];
 
@@ -10,16 +32,21 @@ export function getRoombas(email: string, password: string, log: Logger, config:
     } else {
         log.info('Logging into iRobot...');
 
-        const result = spawnSync('node', [__dirname + '/scripts/getRoombaCredentials.js', email, password]);
-        const Robots = result.stdout.toString();
+        const { stdout, stderr } = runScript('getRoombaCredentials.js', [email, password], CLOUD_LOGIN_TIMEOUT_MS);
 
         try {
-            robots = JSON.parse(Robots);
+            robots = JSON.parse(stdout);
+
+            if (!Array.isArray(robots)) {
+                throw new Error('Not a list of robots');
+            }
+
             // Never log the parsed output: it holds the password of every robot on the account.
             log.debug('iRobot login succeeded, robots found:', robots.length);
         } catch {
+            // The script reports problems on stderr and never prints credentials there (it is the only text we log).
             log.error('Failed to login to iRobot, see below for details');
-            log.error(Robots);
+            log.error(stderr.trim() || stdout.trim() || 'The login script printed nothing (it may have timed out).');
         }
     }
 
@@ -43,8 +70,7 @@ export function getRoombas(email: string, password: string, log: Logger, config:
         } else {
             log.info('Configuring roomba:', robot.name);
 
-            const result = spawnSync('node', [__dirname + '/scripts/getRoombaIP.js', robot.blid]);
-            const robotIP = result.stdout.toString();
+            const robotIP = runScript('getRoombaIP.js', [robot.blid], ADDRESS_LOOKUP_TIMEOUT_MS).stdout;
 
             try {
                 const robotInfo = JSON.parse(robotIP);

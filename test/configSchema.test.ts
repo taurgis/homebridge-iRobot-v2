@@ -55,4 +55,23 @@ describe('config.schema.json', () => {
 
         expect(validate({ name: 'iRobot', manualDiscovery: true, roombas: [{ name: 'Roomba' }] })).toBe(false);
     });
+
+    it('accepts every value the settings form offers for status and eveStatus', () => {
+        const validate = ajv.compile(pluginSchema.schema);
+
+        for (const option of ['status', 'eveStatus']) {
+            for (const choice of pluginSchema.schema.properties[option].oneOf) {
+                expect(validate({ name: 'iRobot', [option]: choice.enum[0] }), `${option}=${choice.enum[0]}: ${JSON.stringify(validate.errors)}`).toBe(true);
+            }
+        }
+    });
+
+    it('limits the protocol version to what the plugin supports', () => {
+        const validate = ajv.compile(pluginSchema.schema);
+        const withVersion = (ver: number) => ({ name: 'iRobot', manualDiscovery: true, roombas: [{ name: 'R', blid: 'B', password: 'p', autoConfig: false, info: { ver } }] });
+
+        expect(validate(withVersion(3))).toBe(true);
+        expect(validate(withVersion(4))).toBe(false);
+        expect(validate(withVersion(1))).toBe(false);
+    });
 });

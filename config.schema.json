@@ -110,8 +110,8 @@
                   "description": "Your Roomba's protocol version (defualt 2)",
                   "type": "number",
                   "default": 2,
-                  "max": 3,
-                  "min": 1
+                  "maximum": 3,
+                  "minimum": 2
                 },
                 "sku": {
                   "title": "sku",
@@ -246,13 +246,13 @@
           {
             "title": "Always Off",
             "enum": [
-              false
+              "false"
             ]
           },
           {
             "title": "Always On",
             "enum": [
-              true
+              "true"
             ]
           }
         ],
@@ -308,7 +308,7 @@
           {
             "title": "Always Inactive",
             "enum": [
-              false
+              "false"
             ]
           }
         ],

@@ -2,7 +2,7 @@
 id: goal-homebridge-irobot
 type: goal-and-requirements
 title: homebridge-irobot-v2 — goal and requirements
-status: draft
+status: active
 ---
 
 # homebridge-irobot-v2 — goal and requirements
@@ -36,9 +36,10 @@ the Home app, from Siri, and from automations, and to see its battery and whethe
 
 ## Capabilities
 
-- **Discovery.** Find robots with the user's iRobot e-mail and password (one cloud login to read
-  each robot's local password), or from robots typed into the config (manual discovery). Read the
-  robot's address, model and capabilities from the local network. See [[discovery]].
+- **Discovery.** Find robots with the user's iRobot e-mail and password (a cloud login at each
+  Homebridge start reads every robot's local password), or from robots typed into the config
+  (manual discovery, no cloud at all). Read the robot's address, model and capabilities from the
+  local network. See [[discovery]].
 - **Control.** Start a cleaning, pause or stop it, send the robot back to its dock, and make it beep
   (the HomeKit *Identify* action). What the *off* switch does is configurable. See [[accessory]].
 - **Status.** Report whether the robot is cleaning, its battery level and charging state, a low
@@ -55,10 +56,13 @@ the Home app, from Siri, and from automations, and to see its battery and whethe
 
 ## Principles
 
-- **Local first.** After the one-time credential lookup, all control uses the local network. No
+- **Local first.** The only cloud contact is the login at startup that reads each robot's local
+  password, and manual discovery avoids even that. All control and status use the local network. No
   telemetry, no extra cloud service.
 - **Never break existing setups.** Cached HomeKit accessories, hand-written configs and older robot
   firmware keep working. A change that cannot keep them working is called out as breaking.
+- **One robot never takes down the others.** A robot that cannot be found, or whose setup fails,
+  is skipped with a log message; the rest keep working.
 - **The robot decides.** Prefer what a robot reports about itself (capabilities, preferences) over a
   list of model numbers, so new models work without a release.
 - **Evidence over guesses.** Robot behaviour comes from public sources (dorita980, Roomba980-Python,

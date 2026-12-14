@@ -1,4 +1,4 @@
-import { Service, PlatformAccessory, CharacteristicValue } from 'homebridge';
+import { Service, PlatformAccessory, CharacteristicValue, WithUUID } from 'homebridge';
 import { iRobotPlatform } from './platform';
 import events from 'events';
 const eventEmitter = new events.EventEmitter();
@@ -14,6 +14,22 @@ import { CARPET_MODE_NAMES, getPowerKind, getPowerSpeed, PowerKind, speedToCarpe
 const CLEANING_CYCLES = ['clean', 'quick', 'spot'];
 
 const ROBOT_CIPHERS = ['AES128-SHA256', 'TLS_AES_256_GCM_SHA384'];
+
+/**
+ * The cipher a robot starts with. `j` series robots only accept the second one, so they skip the first.
+ *
+ * The choice is per robot. `@karlvr/dorita980` also reads the process-wide `ROBOT_CIPHERS` environment variable and lets
+ * it win over the option we pass, so the plugin never sets that variable: it would force the cipher on every robot.
+ *
+ * @param device - The robot; its sku (or model) tells the series
+ *
+ * @returns Index into `ROBOT_CIPHERS`
+ */
+export function initialCipherIndex(device: Pick<Robot, 'model'> & { info?: { sku?: string } }): number {
+    const series = device.info?.sku ?? device.model ?? '';
+
+    return series.startsWith('j') ? ROBOT_CIPHERS.indexOf('TLS_AES_256_GCM_SHA384') : 0;
+}
 
 
 /**
@@ -36,6 +52,23 @@ function shouldTryDifferentCipher(error: Error) {
 }
 
 /**
+ * Which bin-full sensors to show: any of `filter`, `contact` and `motion`.
+ *
+ * Both settings fall back to their schema defaults, because hand-written configs leave them out.
+ * Robots with room support empty their bin themselves, so they get no sensors unless `ignoreMultiRoomBin` is false.
+ *
+ * @param multiRoom - Whether the robot has room support
+ * @param config - The platform config
+ */
+export function getBinSensors(multiRoom: boolean, config: { [key: string]: unknown, bin?: string, ignoreMultiRoomBin?: boolean }): string[] {
+    if (multiRoom && (config.ignoreMultiRoomBin ?? true)) {
+        return [];
+    }
+
+    return (config.bin ?? 'filter:contact').split(':').filter(Boolean);
+}
+
+/**
  * Platform Accessory
  *
  * An instance of this class is created for each Roomba.
@@ -49,10 +82,9 @@ export class iRobotPlatformAccessory {
     private binMotion!: Service;
     private shutdown = false;
     private starting = false;
-    private cipherIndex = 0;
+    private cipherIndex = initialCipherIndex(this.device);
 
-    private binConfig: string[] = this.device.multiRoom && this.platform.config.ignoreMultiRoomBin ?
-        [] : (this.platform.config.bin ?? '').split(':').filter(Boolean);
+    private binConfig: string[] = getBinSensors(this.device.multiRoom, this.platform.config);
 
     private roomba!: dorita980.Local;
     private active = false;
@@ -94,32 +126,28 @@ export class iRobotPlatformAccessory {
 
         this.service = this.getMainService();
         this.service.setPrimaryService(true);
+        this.removeCachedSlider();
 
         if (this.device.multiRoom && this.accessory.context.maps !== undefined) {
             this.updateRooms();
         }
 
         if (this.binConfig.includes('filter')) {
-            this.binFilter = this.accessory.getService(this.device.name + '\'s Bin Filter') ||
-            this.accessory.addService(this.platform.Service.FilterMaintenance, this.device.name + '\'s Bin Filter', 'Filter-Bin');
+            this.binFilter = this.findOrAddService(this.platform.Service.FilterMaintenance, this.device.name + '\'s Bin Filter', 'Filter-Bin');
         }
 
         if (this.binConfig.includes('contact')) {
-            this.binContact = this.accessory.getService(this.device.name + '\'s Bin Contact Sensor') ||
-            this.accessory.addService(this.platform.Service.ContactSensor, this.device.name + '\'s Bin Contact Sensor', 'Contact-Bin');
+            this.binContact = this.findOrAddService(this.platform.Service.ContactSensor, this.device.name + '\'s Bin Contact Sensor', 'Contact-Bin');
         }
 
         if (this.binConfig.includes('motion')) {
-            this.binMotion = this.accessory.getService(this.device.name + '\'s Bin Motion Sensor') ||
-            this.accessory.addService(this.platform.Service.MotionSensor, this.device.name + '\'s Bin Motion Sensor', 'Motion-Bin');
+            this.binMotion = this.findOrAddService(this.platform.Service.MotionSensor, this.device.name + '\'s Bin Motion Sensor', 'Motion-Bin');
         }
 
-        this.battery = this.accessory.getService(this.device.name + '\'s Battery') ||
-        this.accessory.addService(this.platform.Service.Battery, this.device.name + '\'s Battery', 'Battery-Service');
+        this.battery = this.findOrAddService(this.platform.Service.Battery, this.device.name + '\'s Battery', 'Battery-Service');
 
         if (!this.platform.config.hideStuckSensor) {
-            this.stuck = this.accessory.getService(this.device.name + ' Stuck') ||
-            this.accessory.addService(this.platform.Service.MotionSensor, this.device.name + ' Stuck', 'Stuck-MotionSensor');
+            this.stuck = this.findOrAddService(this.platform.Service.MotionSensor, this.device.name + ' Stuck', 'Stuck-MotionSensor');
         }
 
         this.service.getCharacteristic(this.onCharacteristic)
@@ -177,6 +205,33 @@ export class iRobotPlatformAccessory {
     }
 
     /**
+     * Find a service of this accessory by its subtype, or add it.
+     *
+     * The subtype is the stable identity of a service. The display name is not: it contains the robot's name, which the
+     * user can change in the iRobot app, and HomeKit refuses a second service with the same type and subtype. A service
+     * found under its old name is renamed.
+     *
+     * @param type - The HomeKit service type
+     * @param name - The display name the service should have
+     * @param subtype - The stable id of the service on this accessory
+     */
+    private findOrAddService(type: WithUUID<typeof Service>, name: string, subtype: string): Service {
+        const existing = this.accessory.getServiceById(type, subtype) ??
+            // Services cached by an older version of the plugin may have another subtype but the right name.
+            this.accessory.services.find(service => service.UUID === type.UUID && service.displayName === name);
+
+        if (!existing) {
+            return this.accessory.addService(type, name, subtype);
+        }
+        if (existing.displayName !== name) {
+            existing.displayName = name;
+            existing.setCharacteristic(this.platform.Characteristic.Name, name);
+        }
+
+        return existing;
+    }
+
+    /**
      * Find or create the main HomeKit service for the robot.
      *
      * If the cached accessory has the other kind of service (the user changed `accessoryType`), it is removed first,
@@ -184,16 +239,27 @@ export class iRobotPlatformAccessory {
      */
     private getMainService(): Service {
         const wanted = this.isSwitch ? this.platform.Service.Switch : this.platform.Service.Fanv2;
-        const existing = this.accessory.getService(this.device.name);
+        const cached = this.accessory.services.find(service => service.subtype === 'Main-Service') ??
+            this.accessory.getService(this.device.name);
 
-        if (existing && existing.UUID === wanted.UUID) {
-            return existing;
-        }
-        if (existing) {
-            this.accessory.removeService(existing);
+        if (cached && cached.UUID !== wanted.UUID) {
+            this.accessory.removeService(cached);
         }
 
-        return this.accessory.addService(wanted, this.device.name, 'Main-Service');
+        return this.findOrAddService(wanted, this.device.name, 'Main-Service');
+    }
+
+    /**
+     * Remove a cleaning power slider that an earlier run cached, when the user has turned the slider off since.
+     *
+     * Homebridge keeps characteristics on disk between runs, so without this the slider would stay in the Home app.
+     */
+    private removeCachedSlider() {
+        const slider = this.platform.Characteristic.RotationSpeed;
+
+        if (this.platform.config.fanSpeed === false && this.service.testCharacteristic(slider)) {
+            this.service.removeCharacteristic(this.service.getCharacteristic(slider));
+        }
     }
 
     /** Switch between cleaning everywhere and cleaning the selected rooms. */
@@ -210,10 +276,6 @@ export class iRobotPlatformAccessory {
 
 
         this.accessory.context.connected = false;
-
-        if (this.device.info.sku?.startsWith('j')) {
-            process.env.ROBOT_CIPHERS = 'TLS_AES_256_GCM_SHA384';
-        }
 
         try {
             this.roomba = new dorita980.Local(
@@ -233,8 +295,8 @@ export class iRobotPlatformAccessory {
                 this.accessory.context.connected = false;
                 this.platform.log.warn('Roomba', this.device.name, ' went offline...');
             }).on('reconnect', () => {
-                this.accessory.context.connected = true;
-                this.platform.log.info('Successfully reconnected to roomba', this.device.name);
+                // mqtt.js emits `reconnect` when an attempt *starts*; `connect` follows when it succeeds.
+                this.platform.log.info('Trying to reconnect to roomba', this.device.name);
 
                 reconnectTimestamps.push(Date.now());
 
@@ -483,7 +545,7 @@ export class iRobotPlatformAccessory {
 
         this.stuckStatus = data.cleanMissionStatus.phase === 'stuck';
         this.batteryStatus.charging = data.cleanMissionStatus.phase === 'charge';
-        this.batteryStatus.low = this.batteryStatus.charging && data.batPct < (this.platform.config.lowBattery || 20);
+        this.batteryStatus.low = !this.batteryStatus.charging && data.batPct < (this.platform.config.lowBattery ?? 20);
         this.batteryStatus.percent = data.batPct;
     }
 
@@ -613,7 +675,7 @@ export class iRobotPlatformAccessory {
                             index +
                             ' on roomba ' +
                             this.device.name +
-                            '(' + this.accessory.context.maps[this.accessory.context.activeMap].pmap_id + ')');
+                            '(' + map.pmap_id + ')');
                     })
                     .onGet(() => {
                         return this.accessory.context.activeMap === index ?
@@ -646,9 +708,18 @@ export class iRobotPlatformAccessory {
         return this.matchesStatus(this.platform.config.eveStatus, cleanMissionStatus);
     }
 
+    /**
+     * Check a `status` or `eveStatus` setting against the robot's mission status.
+     *
+     * The setting is `true` or `false` (also as the text "true" or "false", which is what the settings form writes),
+     * `key:value` (the mission status has this value) or `inverted:key:value` (it does not).
+     */
     private matchesStatus(setting: string | boolean, cleanMissionStatus: { [x: string]: string | boolean }): boolean {
         if (typeof setting === 'boolean') {
             return setting;
+        }
+        if (setting === 'true' || setting === 'false') {
+            return setting === 'true';
         }
 
         const configStatus: string[] = setting.split(':');
@@ -771,7 +842,6 @@ export class iRobotPlatformAccessory {
         if (this.accessory.context.connected) {
             const offAction = parseOffAction(this.platform.config.offAction);
             const offText = offAction.first + (offAction.second ? ' and ' + offAction.second : '');
-            let args;
 
             try {
                 if (value === 1 || value === true) {
@@ -785,41 +855,15 @@ export class iRobotPlatformAccessory {
 
                     //give scenes a chance to run
                     setTimeout(async () => {
-                        this.platform.log.info('Starting Clean Cycle');
-                        this.platform.log.info('Room By Room:', this.roomByRoom);
-
-                        if (this.roomByRoom) {
-                            this.platform.log.debug('Active Rooms:', JSON.stringify(this.accessory.context));
-
-                            if (this.accessory.context.activeRooms !== undefined) {
-                                args = {
-                                    'ordered': 1,
-                                    'pmap_id': this.accessory.context.maps[this.accessory.context.activeMap].pmap_id,
-                                    'user_pmapv_id': this.accessory.context.maps[this.accessory.context.activeMap].user_pmapv_id,
-                                    'regions': [{}],
-                                };
-
-                                args.regions.splice(0);
-
-                                for (const room of this.accessory.context.activeRooms) {
-                                    for (const region of this.accessory.context.maps[this.accessory.context.activeMap].regions) {
-                                        const region_id = room.split(':')[0];
-                                        const type = room.split(':')[1];
-
-                                        if (region.region_id === region_id && region.type === type) {
-                                            args.regions.push(region);
-                                        }
-                                    }
-                                }
-                                this.platform.log.debug('Clean Room Args:\n', JSON.stringify(args));
-                                this.roomba.cleanRoom(args);
-                            }
-                        } else {
-                            await this.roomba.clean();
-                            await this.roomba.resume();
+                        try {
+                            await this.startCleaning();
+                        } catch (err) {
+                            this.platform.log.warn('Error Seting', this.device.name, 'To Clean');
+                            this.platform.log.error(String(err));
+                        } finally {
+                            // Always allow the next start, also when the robot refused this one.
+                            this.starting = false;
                         }
-
-                        this.starting = false;
                     }, this.device.multiRoom ? 1000 : 0);
                 } else {
                     await this.roomba[offAction.first]();
@@ -842,18 +886,51 @@ export class iRobotPlatformAccessory {
 
                     this.starting = false;
                 }
-                this.platform.log.debug('Set', this.device.name, 'To',
-                    value === 0 ? offText : 'Clean',
-                    this.roomByRoom ? 'With args:' + JSON.stringify(args) : '');
-
+                this.platform.log.debug('Set', this.device.name, 'To', value === 0 ? offText : 'Clean');
             } catch (err) {
-                this.platform.log.warn('Error Seting', this.device.name, 'To',
-                    value === 0 ? offText : 'Clean',
-                    this.roomByRoom ? 'With args:' + JSON.stringify(args) : '');
+                this.platform.log.warn('Error Seting', this.device.name, 'To', value === 0 ? offText : 'Clean');
                 this.platform.log.error(err as string);
                 this.starting = false;
             }
         }
+    }
+
+    /**
+     * Send the start command: whole home, or the selected rooms when in room-by-room mode.
+     *
+     * Room-by-room mode with no room selected does nothing but log a warning, because there is nothing to clean.
+     */
+    private async startCleaning() {
+        this.platform.log.info('Starting Clean Cycle');
+        this.platform.log.info('Room By Room:', this.roomByRoom);
+
+        if (!this.roomByRoom) {
+            await this.roomba.clean();
+            await this.roomba.resume();
+
+            return;
+        }
+
+        const map = this.accessory.context.maps?.[this.accessory.context.activeMap];
+        const activeRooms: string[] = this.accessory.context.activeRooms ?? [];
+
+        if (!map || activeRooms.length === 0) {
+            this.platform.log.warn('Room-by-room mode is on for', this.device.name, 'but no room is switched on, nothing to clean');
+
+            return;
+        }
+
+        const args = {
+            'ordered': 1,
+            'pmap_id': map.pmap_id,
+            'user_pmapv_id': map.user_pmapv_id,
+            // `ordered: 1` makes the robot clean in this order, so keep the order in which the user switched the rooms on.
+            'regions': activeRooms.flatMap((key) =>
+                map.regions.filter((region: { region_id?: string, type?: string }) => roomKey(region.region_id, region.type) === key)),
+        };
+
+        this.platform.log.debug('Clean Room Args:\n', JSON.stringify(args));
+        await this.roomba.cleanRoom(args);
     }
 
     async setMode(value: CharacteristicValue) {

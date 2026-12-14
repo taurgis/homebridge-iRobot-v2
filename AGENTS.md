@@ -2,7 +2,7 @@
 
 Homebridge platform plugin for iRobot Roomba robots, using the local MQTT API through `@karlvr/dorita980`.
 
-- Source in `src/` (TypeScript, CommonJS output in `dist/`). Supported: Node 20/22/24, Homebridge 1.8+ and 2.x.
+- Source in `src/` (TypeScript, CommonJS output in `dist/`). Supported: Node 20.19+/22.13+/24/26 (see `engines` in `package.json` and the CI matrix), Homebridge 1.8+ and 2.x.
 - Checks, all of which CI runs: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `node scripts/spec-graph-check.mjs` (the spec graph, see below).
 - Human-readable guide for all of the below: `CONTRIBUTING.md`. Keep it in sync when you change commands or workflows.
 - Full-stack check: `npm run docker:up && npm run test:e2e && npm run docker:down` (Homebridge 2 container + mock robot; also runs in CI as `e2e.yml`). Needs a Docker daemon.
@@ -22,8 +22,8 @@ The product is described by a *spec graph*: plain Markdown files whose frontmatt
 - Read first: [`goal-and-requirements.md`](goal-and-requirements.md) (what the plugin is for), [`architecture.md`](architecture.md) (shape and decisions), then the file in [`specs/`](specs/) that owns the area you change: `platform`, `discovery`, `accessory`, `rooms`, `cleaning-power`, `errors`, `config`, `custom-ui`, `mock-roomba`, `delivery`.
 - Any change to what the plugin does (feature, behaviour change, bug fix) starts with the `choosing-a-workflow` skill, then `brainstorming`: ask what the change is for, write a temporary task-spec in `.thinkrail/context/TASK-<slug>.md` (gitignored), build, then update the owning specs in the same change. Typos, documentation-only edits and mechanical refactors skip this.
 - Put the *why* in specs, not in code comments. Say each fact once and link by `id`.
-- Specs marked `status: draft` were written from the code and are not yet reviewed by the maintainer. Each has a "Known deviations" section where the code does not match the intended behaviour.
-- Validate with `node scripts/spec-graph-check.mjs` (duplicate ids, dangling links, parent cycles). CI runs it.
+- All specs are `status: active`: they were audited against the code, tests, config schema and docs, and are in force. A spec that no longer matches the code is a bug in one of the two: fix it in the same change, or set the spec to `stale` until it is fixed. "Known limits" sections list what the plugin knowingly does not do.
+- Validate with `node scripts/spec-graph-check.mjs` (duplicate ids, dangling links, parent cycles, unknown `status`, missing `parent`, `tags` paths that do not exist). CI runs it.
 
 Skills live in `.agents/skills/` (checked in); `.claude/skills/` holds relative symlinks to them. Start with `choosing-a-workflow`; the others are `brainstorming`, `spec-graph`, `writing-specs`, `asking-user-questions`, `shipping-a-pr`, `reviewing-a-pr`, `test-driven-development`, `code-review`, `research`, `skill-authoring`, `beginner-technical-writing` and the repo-specific `homebridge-plugin-development`. Write documentation in the style of `beginner-technical-writing`: explain terms plainly.
 

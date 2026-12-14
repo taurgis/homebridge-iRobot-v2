@@ -89,4 +89,29 @@ describe('getRoombas', () => {
 
         expect(logged).not.toContain('secret-pw');
     });
+
+    it('shows the login script error output instead of an empty message', () => {
+        spawnSync.mockReturnValue({ stdout: Buffer.from(''), stderr: Buffer.from('Authentication error. Check your credentials.') });
+
+        expect(getRoombas('me', 'pw', log, {} as unknown as PlatformConfig)).toEqual([]);
+        expect((log.error as ReturnType<typeof vi.fn>).mock.calls.flat().join(' ')).toContain('Authentication error');
+    });
+
+    it('survives a script that could not start or was stopped', () => {
+        spawnSync.mockReturnValue({ stdout: null, stderr: null, error: new Error('ETIMEDOUT') });
+
+        expect(getRoombas('me', 'pw', log, {} as unknown as PlatformConfig)).toEqual([]);
+        expect(log.error).toHaveBeenCalled();
+    });
+
+    it('runs the scripts with the Node that runs Homebridge and gives them a time limit', () => {
+        spawnSync.mockReturnValue(ipResponse('i715020'));
+        getRoombas('', '', log, { manualDiscovery: true, roombas: [{ ...robot }] } as unknown as PlatformConfig);
+
+        const [command, args, options] = spawnSync.mock.calls[0];
+
+        expect(command).toBe(process.execPath);
+        expect(args[0]).toMatch(/getRoombaIP\.js$/);
+        expect(options.timeout).toBeGreaterThan(25_000);
+    });
 });

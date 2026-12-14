@@ -2,10 +2,10 @@
 id: mock-roomba
 type: module-design
 title: Mock Roomba — a simulated robot for tests and Docker
-status: draft
+status: active
 parent: architecture
 references: [cleaning-power, rooms, errors, delivery]
-tags: [tools/mock-roomba, docker-compose.yml, test]
+tags: [tools/mock-roomba, docker-compose.yml, test/mockRobot.test.ts, test/mockRoomba.test.ts]
 ---
 
 # Mock Roomba
@@ -49,3 +49,10 @@ from the real thing, so changes can be tested and shown without hardware. Decisi
   Assistant ([[delivery]]).
 - `npm test` starts it on a random port and drives it with `@karlvr/dorita980`; `test/mockRobot.test.ts`
   tests the state machine directly.
+- `npm run test:e2e` drives the plugin inside Homebridge against it ([[delivery]]).
+
+## Limits
+
+The mock has no real firmware, so it cannot show firmware quirks. When a user reports one, the fix
+starts with a scenario in the mock built from their state messages (with BLIDs and passwords
+removed, and with their consent).
