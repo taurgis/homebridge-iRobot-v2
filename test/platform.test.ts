@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
     failFor: '' as string,
 }));
 
-vi.mock('../src/getRoombas', () => ({ getRoombas: mocks.getRoombas }));
+vi.mock('../src/getRoombas', async (importOriginal) => ({ ...(await importOriginal<object>()), getRoombas: mocks.getRoombas }));
 vi.mock('../src/platformAccessory', () => ({
     iRobotPlatformAccessory: class {
         constructor(_platform: unknown, _accessory: unknown, device: { name: string }) {
@@ -73,6 +73,19 @@ describe('platform', () => {
 
         expect(accessory.UUID).toBe('uuid-B1');
         expect(accessory.context.device.name).toBe('Kitchen');
+    });
+
+    it('does not save the robot password in the accessory cache', async () => {
+        mocks.getRoombas.mockResolvedValue([robot('Kitchen', 'B1')]);
+        const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true });
+
+        await platform.discoverDevices();
+
+        const [, , [accessory]] = api.registerPlatformAccessories.mock.calls[0];
+
+        expect(JSON.stringify(accessory.context)).not.toContain('pw');
+        expect(accessory.context.device.ip).toBe('10.0.0.1');
+        expect(accessory.context.device.info.sw).toBe('1');
     });
 
     it('restores a cached accessory with the same uuid and refreshes its robot details', async () => {

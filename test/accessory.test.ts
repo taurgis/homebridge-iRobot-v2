@@ -55,7 +55,8 @@ function fakeAccessory(overrides: Record<string, unknown> = {}) {
     const self = {
         platform: { config: {}, log },
         device: { name: 'Roomba', blid: 'MOCKBLID0001', password: 'mock-password', ip: '127.0.0.1', info: { sku: 'i715020' }, multiRoom: false },
-        accessory: { context: { connected: true } as Record<string, unknown> },
+        accessory: { context: {} as Record<string, unknown> },
+        connected: true,
         starting: false,
         roomByRoom: false,
         cipherIndex: 0,
@@ -95,19 +96,21 @@ describe('connection state', () => {
 
         const { self } = fakeAccessory();
 
-        self.accessory.context.connected = undefined;
+        self.connected = undefined;
         await proto.configureRoomba.call(self);
 
         const client = created.clients[0] as EventEmitter;
 
         client.emit('connect');
-        expect(self.accessory.context.connected).toBe(true);
+        expect(self.connected).toBe(true);
+        // Homebridge saves `context` to disk: a saved flag would be wrong after a restart.
+        expect(self.accessory.context.connected).toBeUndefined();
         client.emit('offline');
-        expect(self.accessory.context.connected).toBe(false);
+        expect(self.connected).toBe(false);
         client.emit('reconnect');
-        expect(self.accessory.context.connected).toBe(false);
+        expect(self.connected).toBe(false);
         client.emit('connect');
-        expect(self.accessory.context.connected).toBe(true);
+        expect(self.connected).toBe(true);
     });
 });
 
@@ -239,7 +242,7 @@ describe('turning off', () => {
     it('sends nothing while the robot is disconnected', async () => {
         const { self, roomba } = fakeAccessory();
 
-        self.accessory.context.connected = false;
+        self.connected = false;
         await proto.set.call(self, 0);
         await proto.set.call(self, 1);
         await vi.runAllTimersAsync();
@@ -414,7 +417,7 @@ describe('identify', () => {
     it('does nothing while the robot is disconnected', async () => {
         const { self, roomba } = fakeAccessory();
 
-        self.accessory.context.connected = false;
+        self.connected = false;
         await proto.identify.call(self);
         expect(roomba.find).not.toHaveBeenCalled();
     });

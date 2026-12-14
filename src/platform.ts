@@ -2,7 +2,7 @@ import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, 
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { iRobotPlatformAccessory } from './platformAccessory';
-import { getRoombas, Robot } from './getRoombas';
+import { getRoombas, Robot, toCachedRobot } from './getRoombas';
 
 /**
  * HomebridgePlatform
@@ -85,7 +85,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
             this.log.info('Restoring existing accessory from cache:', existingAccessory.displayName);
 
             // The custom UI reads the address and model from here, and the address can change between runs.
-            existingAccessory.context.device = device;
+            existingAccessory.context.device = toCachedRobot(device);
 
             new iRobotPlatformAccessory(this, existingAccessory, device);
 
@@ -97,7 +97,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
             // create a new accessory
             const accessory = new this.api.platformAccessory(device.name, uuid);
 
-            accessory.context.device = device;
+            accessory.context.device = toCachedRobot(device);
 
             new iRobotPlatformAccessory(this, accessory, device);
 

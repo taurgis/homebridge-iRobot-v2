@@ -86,7 +86,7 @@ for good in the Homebridge UI. See [[platform]].
   accessory fails to build is logged and skipped. Neither stops the other robots.
 - Robot credentials, e-mail addresses and passwords must not reach the log (see [[discovery]]).
   `test/getRoombas.test.ts` checks this for the cloud login.
-- Every command to a robot is skipped when the connection is down (`context.connected` is false).
+- Every command to a robot is skipped when the connection is down (the accessory's `connected` field is false; it is never saved in `accessory.context`).
   The flag is true from the MQTT `connect` event until `offline` or `close`; an attempt to
   reconnect does not count as connected.
 - An optional config value that is missing behaves exactly like the schema default.

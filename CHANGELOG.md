@@ -1,3 +1,9 @@
+### Unreleased (4)
+- **Security:** the iRobot e-mail and password are no longer passed as command line arguments to the login script. They go through its stdin, so other users on the same machine cannot read them with `ps`.
+- **Security (breaking):** the robot password is no longer saved in Homebridge's accessory cache (`context.device.password`). The old value is removed from disk the next time the plugin starts. The Devices tab of the settings page no longer shows the password or an online/offline state.
+- Fixed: the connection state (`connected`) is kept in memory only. It was saved to disk, so the settings page could show "Online" for a robot that had been gone for hours.
+- The settings page writes cached values with `textContent`, not `innerHTML`.
+
 ### Unreleased (3)
 - Fixed: room switches no longer lose their HomeKit change listener (`removeAllListeners()` removed), so other devices and automations see room changes again.
 - Fixed: room switches are found by subtype and removed when the room leaves the saved map.

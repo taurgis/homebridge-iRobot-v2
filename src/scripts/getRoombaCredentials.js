@@ -4,51 +4,77 @@
 
 const https = require('https');
 
-if (!process.argv[2] || !process.argv[3]) {
-    console.log('Usage: npm run get-password-cloud <iRobot username> <iRobot password> [Gigya API Key]');
-    process.exit();
-}
-
-const username = process.argv[2];
-const password = process.argv[3];
+// The login details arrive as one line of JSON on stdin: {"email": "...", "password": "..."}.
+// They are not command line arguments, because every user on the machine can read the arguments of a
+// running process (for example with `ps`).
 const apiKey = '3_rWtvxmUKwgOzu3AUPTMLnM46lj-LxURGflmu5PcE_sGptTbD-wMeshVbLvYpq01K';
 
-const gigyaURL = new URL('https://accounts.us1.gigya.com/accounts.login');
-gigyaURL.search = new URLSearchParams({
-    apiKey: apiKey,
-    targetenv: 'mobile',
-    loginID: username,
-    password: password,
-    format: 'json',
-    targetEnv: 'mobile'
-});
 
-const gigyaLoginOptions = {
-    hostname: gigyaURL.hostname,
-    path: gigyaURL.pathname + gigyaURL.search,
-    method: 'POST',
-    headers: {
-        'Connection': 'close'
+function readStdin(callback) {
+    let input = '';
+
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', chunk => {
+        input += chunk;
+    });
+    process.stdin.on('end', () => callback(input));
+}
+
+readStdin(input => {
+    let credentials;
+
+    try {
+        credentials = JSON.parse(input);
+    } catch (e) {
+        credentials = {};
     }
-};
 
-const req = https.request(gigyaLoginOptions, res => {
-    let data = '';
+    if (!credentials.email || !credentials.password) {
+        console.error('Usage: send {"email": "<iRobot email>", "password": "<iRobot password>"} on stdin');
+        process.exit(1);
+    }
 
-    res.on('data', chunk => {
-        data += chunk;
-    });
-
-    res.on('end', () => {
-        loginGigyaResponseHandler(null, res, JSON.parse(data));
-    });
+    startLogin(credentials.email, credentials.password);
 });
 
-req.on('error', error => {
-    loginGigyaResponseHandler(error);
-});
+function startLogin(username, password) {
+    const gigyaURL = new URL('https://accounts.us1.gigya.com/accounts.login');
+    gigyaURL.search = new URLSearchParams({
+        apiKey: apiKey,
+        targetenv: 'mobile',
+        loginID: username,
+        password: password,
+        format: 'json',
+        targetEnv: 'mobile'
+    });
 
-req.end();
+    const gigyaLoginOptions = {
+        hostname: gigyaURL.hostname,
+        path: gigyaURL.pathname + gigyaURL.search,
+        method: 'POST',
+        headers: {
+            'Connection': 'close'
+        }
+    };
+
+    const req = https.request(gigyaLoginOptions, res => {
+        let data = '';
+
+        res.on('data', chunk => {
+            data += chunk;
+        });
+
+        res.on('end', () => {
+            loginGigyaResponseHandler(null, res, JSON.parse(data));
+        });
+    });
+
+    req.on('error', error => {
+        loginGigyaResponseHandler(error);
+    });
+
+    req.end();
+}
 
 // The login answers are never printed whole: error output is shown in the Homebridge log, and a raw
 // response or request object would contain the iRobot password.

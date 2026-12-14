@@ -80,6 +80,11 @@ export class iRobotPlatformAccessory {
     private binFilter!: Service;
     private binContact!: Service;
     private binMotion!: Service;
+    /**
+     * True while the MQTT session is live. Kept here and not in `accessory.context`: Homebridge saves `context` to disk,
+     * so a saved value would be out of date after a restart.
+     */
+    private connected = false;
     private shutdown = false;
     private starting = false;
     private cipherIndex = initialCipherIndex(this.device);
@@ -108,7 +113,7 @@ export class iRobotPlatformAccessory {
             this.platform.log.info('Disconnecting From Roomba:', device.name);
             this.shutdown = true;
 
-            if (this.accessory.context.connected) {
+            if (this.connected) {
                 // Free MQTT connection
                 this.roomba.end();
             }
@@ -280,7 +285,7 @@ export class iRobotPlatformAccessory {
         const reconnectTimestamps: number[] = [];
 
 
-        this.accessory.context.connected = false;
+        this.connected = false;
 
         try {
             this.roomba = new dorita980.Local(
@@ -294,10 +299,10 @@ export class iRobotPlatformAccessory {
             );
 
             this.roomba.on('connect', () => {
-                this.accessory.context.connected = true;
+                this.connected = true;
                 this.platform.log.info('Successfully connected to roomba', this.device.name);
             }).on('offline', () => {
-                this.accessory.context.connected = false;
+                this.connected = false;
                 this.platform.log.warn('Roomba', this.device.name, ' went offline...');
             }).on('reconnect', () => {
                 // mqtt.js emits `reconnect` when an attempt *starts*; `connect` follows when it succeeds.
@@ -334,7 +339,7 @@ export class iRobotPlatformAccessory {
                     }
                 }
             }).on('close', () => {
-                this.accessory.context.connected = false;
+                this.connected = false;
 
                 if (this.shutdown) {
                     this.platform.log.info('Roomba', this.device.name, 'connection closed');
@@ -432,7 +437,7 @@ export class iRobotPlatformAccessory {
     private async setPower(value: CharacteristicValue) {
         const speed = value as number;
 
-        if (!this.accessory.context.connected || speed === 0) {
+        if (!this.connected || speed === 0) {
             return;
         }
 
@@ -755,7 +760,7 @@ export class iRobotPlatformAccessory {
     async get(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Active State:', this.active ? 'On' : 'Off');
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.isSwitch ? this.active : (this.active ? 1 : 0);
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -765,7 +770,7 @@ export class iRobotPlatformAccessory {
     async getState(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Fan State:', this.state);
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.state;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -775,7 +780,7 @@ export class iRobotPlatformAccessory {
     async getBinfull(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Bin Full:', this.binFull);
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.binFull;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -785,7 +790,7 @@ export class iRobotPlatformAccessory {
     async getBinfullBoolean(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Bin Full:', this.binFull === 1);
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.binFull === 1;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -795,7 +800,7 @@ export class iRobotPlatformAccessory {
     async getBatteryLevel(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Battery Level:', this.batteryStatus.percent);
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.batteryStatus.percent;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -805,7 +810,7 @@ export class iRobotPlatformAccessory {
     async getBatteryStatus(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Battery Status:', this.batteryStatus.low ? 'Low' : 'Normal');
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.batteryStatus.low ? 1 : 0;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -815,7 +820,7 @@ export class iRobotPlatformAccessory {
     async getChargeState(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Charging State:', this.batteryStatus.charging ? 'Charging' : 'Not Charging');
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.batteryStatus.charging ? 1 : 0;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -825,7 +830,7 @@ export class iRobotPlatformAccessory {
     async getMode(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Mode:', this.roomByRoom ? 'Room-By-Room' : 'Everywhere');
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.roomByRoom ? 0 : 1;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -835,7 +840,7 @@ export class iRobotPlatformAccessory {
     async getStuck(): Promise<CharacteristicValue> {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Stuck State:', this.stuckStatus ? 'Stuck' : 'Not Stuck');
 
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             return this.stuckStatus;
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
@@ -843,7 +848,7 @@ export class iRobotPlatformAccessory {
     }
 
     async identify() {
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             await this.roomba.find();
 
             this.platform.log.info('Identifying', this.device.name, '(some models do not beep when they are docked)');
@@ -854,7 +859,7 @@ export class iRobotPlatformAccessory {
      * Handle "SET" requests from HomeKit
      */
     async set(value: CharacteristicValue) {
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             const offAction = parseOffAction(this.platform.config.offAction);
             const offText = offAction.first + (offAction.second ? ' and ' + offAction.second : '');
 
@@ -949,7 +954,7 @@ export class iRobotPlatformAccessory {
     }
 
     async setMode(value: CharacteristicValue) {
-        if (this.accessory.context.connected) {
+        if (this.connected) {
             this.platform.log.info('Set', this.device.name, 'To', value === 0 ? 'Room-By-Room' : 'Everywhere');
             this.roomByRoom = value === 0;
         }
