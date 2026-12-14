@@ -75,11 +75,44 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
   - [x] Battery Percent/Charging ifo
   - [x] Binfull Detection In The Form Of Filter/Contact/Motion Sensor
   - [x] Stuck Sensor
+  - [x] Robot errors in the Homebridge log, with the text the iRobot app shows
+  - [x] Show the Roomba as a fan or as a switch
   - [x] Verified By Homebridge
   
+## Choosing how the Roomba appears in the Home app
+
+By default the plugin shows the Roomba as a **fan**. Siri treats it like any fan, so "turn on the bedroom fan" can also start the Roomba. Set `accessoryType` to `"switch"` to avoid that:
+
+```json
+{
+  "platform": "iRobotPlatform",
+  "accessoryType": "switch"
+}
+```
+
+A switch has no room-mode control. Turn on a room switch and the plugin cleans room by room; with no room switch on, it cleans everywhere. If you change `accessoryType`, the plugin replaces the old tile by itself. If the old tile stays visible, remove the accessory in the Homebridge settings and restart.
+
+**Apple's robot vacuum type (iOS 18.4, issue #50) is not available.** Apple built it on Matter, a different protocol from the HomeKit Accessory Protocol (HAP) that Homebridge plugins use. iRobot has been adding Matter to newer Roombas itself, so a Matter-capable robot can show up as a vacuum without this plugin. See [MacRumors on Roomba Matter support](https://www.macrumors.com/2025/12/29/ROOMBA-VACUUMS-MATTER-INTEGRATION/).
+
+## When Homekit shows the Roomba as on
+
+With `status` left on `auto`, the Roomba counts as on while a cleaning cycle runs. The robot reports the cycle in `cleanMissionStatus.cycle`: `clean` on i, j, s and Braava models, `quick` on 600 and 900 series, and `spot` for spot cleaning. Older versions only looked for `clean`, so 600 and 900 series robots never showed as on unless `status` was set by hand. Pick another value in `status` or `eveStatus` to override.
+
+## Errors in the log
+
+When the robot reports an error, the log shows the code and the app text once, for example `reports error 2: Main brushes stuck`, and says when it clears.
+
+Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old map version for room-by-room cleaning. The robot changes the version whenever the map is edited or a whole-home clean runs. The plugin now reads the current version from the robot's `pmaps` field on every update, so the next start works. If error 32 keeps coming back, enable debug logging and open an issue with the `pmaps` and `lastCommand` lines.
+
+## For contributors and agents
+
+- Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See `tools/mock-roomba/README.md`.
+- The pieces: `src/getRoombas.ts` finds robots and decides what they can do, `src/platformAccessory.ts` turns robot state into HomeKit services, `src/errors.ts` holds the error table.
+
 ## TODO: 
   
-  - [ ] Support iOS 18 Features
+  - [ ] Fan speed (`carpetBoost`, `vacHigh`) and Braava pad wetness controls
 
 ### Prerequisites
 

@@ -5,6 +5,10 @@ const eventEmitter = new events.EventEmitter();
 
 import { Robot } from './getRoombas';
 import dorita980 from '@karlvr/dorita980';
+import { describeError, ERROR_SMART_MAP } from './errors';
+
+/** Values of `cleanMissionStatus.cycle` that mean the robot is working. */
+const CLEANING_CYCLES = ['clean', 'quick', 'spot'];
 
 const ROBOT_CIPHERS = ['AES128-SHA256', 'TLS_AES_256_GCM_SHA384'];
 
@@ -50,6 +54,7 @@ export class iRobotPlatformAccessory {
     private roomba!: dorita980.Local;
     private active = false;
     private lastStatus = { cycle: '', phase: '' };
+    private lastError = 0;
     private lastCommandStatus = { pmap_id: null };
     private state = 0;
     private binFull = 0;
@@ -82,8 +87,7 @@ export class iRobotPlatformAccessory {
             .setCharacteristic(this.platform.Characteristic.FirmwareRevision, this.device.info.sw || this.device.info.ver || 'N/A')
             .getCharacteristic(this.platform.Characteristic.Identify).on('set', this.identify.bind(this));
 
-        this.service = this.accessory.getService(this.device.name) ||
-        this.accessory.addService(this.platform.Service.Fanv2, this.device.name, 'Main-Service');
+        this.service = this.getMainService();
         this.service.setPrimaryService(true);
 
         if (this.device.multiRoom && this.accessory.context.maps !== undefined) {
@@ -113,13 +117,17 @@ export class iRobotPlatformAccessory {
             this.accessory.addService(this.platform.Service.MotionSensor, this.device.name + ' Stuck', 'Stuck-MotionSensor');
         }
 
-        this.service.getCharacteristic(this.platform.Characteristic.Active)
+        this.service.getCharacteristic(this.onCharacteristic)
             .onSet(this.set.bind(this))
             .onGet(this.get.bind(this));
-        this.service.getCharacteristic(this.platform.Characteristic.CurrentFanState)
-            .onGet(this.getState.bind(this));
 
-        if (this.device.multiRoom) {
+        if (!this.isSwitch) {
+            this.service.getCharacteristic(this.platform.Characteristic.CurrentFanState)
+                .onGet(this.getState.bind(this));
+        }
+
+        // A switch has no room mode characteristic: turning a room on selects room-by-room cleaning by itself.
+        if (this.device.multiRoom && !this.isSwitch) {
             this.service.getCharacteristic(this.platform.Characteristic.TargetFanState)
                 .onGet(this.getMode.bind(this))
                 .onSet(this.setMode.bind(this));
@@ -151,6 +159,45 @@ export class iRobotPlatformAccessory {
         }
 
         this.platform.log.info('Configured Roomba Accessory:', this.device.name);
+    }
+
+    /** True when HomeKit should show the robot as a switch instead of a fan (`accessoryType: "switch"`). */
+    private get isSwitch(): boolean {
+        return this.platform.config.accessoryType === 'switch';
+    }
+
+    /** The characteristic that turns the robot on and off: `On` for a switch, `Active` for a fan. */
+    private get onCharacteristic() {
+        return this.isSwitch ? this.platform.Characteristic.On : this.platform.Characteristic.Active;
+    }
+
+    /**
+     * Find or create the main HomeKit service for the robot.
+     *
+     * If the cached accessory has the other kind of service (the user changed `accessoryType`), it is removed first,
+     * because both would otherwise show up in the Home app under the same name.
+     */
+    private getMainService(): Service {
+        const wanted = this.isSwitch ? this.platform.Service.Switch : this.platform.Service.Fanv2;
+        const existing = this.accessory.getService(this.device.name);
+
+        if (existing && existing.UUID === wanted.UUID) {
+            return existing;
+        }
+        if (existing) {
+            this.accessory.removeService(existing);
+        }
+
+        return this.accessory.addService(wanted, this.device.name, 'Main-Service');
+    }
+
+    /** Switch between cleaning everywhere and cleaning the selected rooms. */
+    private setRoomMode(roomByRoom: boolean) {
+        if (this.isSwitch) {
+            this.roomByRoom = roomByRoom;
+        } else {
+            this.service.setCharacteristic(this.platform.Characteristic.TargetFanState, roomByRoom ? 0 : 1);
+        }
     }
 
     async configureRoomba() {
@@ -246,6 +293,9 @@ export class iRobotPlatformAccessory {
     }
 
     updateRoombaState(data) {
+        this.logRobotError(data.cleanMissionStatus.error);
+        this.refreshMapVersions(data.pmaps);
+
         if (data.cleanMissionStatus.cycle !== this.lastStatus.cycle || data.cleanMissionStatus.phase !== this.lastStatus.phase) {
             eventEmitter.emit('state');
 
@@ -275,9 +325,63 @@ export class iRobotPlatformAccessory {
         this.updatePlatformAccessoryCharacteristics();
     }
 
+    /**
+     * Log a robot error once when it appears, with the text the iRobot app shows for it.
+     *
+     * Error 32 means the robot refused a mission because the map version we sent is out of date. The plugin fixes that
+     * by itself (see `refreshMapVersions`), so the message says to try again instead of blaming the user.
+     */
+    private logRobotError(code: number | undefined) {
+        const error = code ?? 0;
+
+        if (error === this.lastError) {
+            return;
+        }
+        this.lastError = error;
+
+        if (error === 0) {
+            this.platform.log.info('Roomba', this.device.name, 'no longer reports an error');
+        } else if (error === ERROR_SMART_MAP) {
+            this.platform.log.warn('Roomba', this.device.name, `reports error ${error} (${describeError(error)}):`,
+                'the saved map version was out of date. It has been refreshed from the robot, try starting again.');
+        } else {
+            this.platform.log.warn('Roomba', this.device.name, `reports error ${error}: ${describeError(error)}`);
+        }
+    }
+
+    /**
+     * Copy the current map versions from the robot into the saved maps.
+     *
+     * The robot lists its maps as `pmaps: [{ "<pmap_id>": "<user_pmapv_id>" }]`. A mission for a room must carry the
+     * newest `user_pmapv_id`; the robot refuses it with error 32 otherwise. The version changes whenever the map is
+     * edited or a whole-home clean runs (issue #39), so reading it from every state message keeps the saved one fresh.
+     *
+     * @param pmaps - The `pmaps` field of the robot state, when the robot reports one
+     */
+    private refreshMapVersions(pmaps: Record<string, string>[] | undefined) {
+        if (!Array.isArray(pmaps) || !this.accessory.context.maps) {
+            return;
+        }
+
+        for (const entry of pmaps) {
+            for (const [pmapId, version] of Object.entries(entry)) {
+                const map = this.accessory.context.maps.find((m: { pmap_id: string }) => m.pmap_id === pmapId);
+
+                if (map && map.user_pmapv_id !== version) {
+                    this.platform.log.info('Updating map version of', this.device.name, 'from', map.user_pmapv_id, 'to', version);
+                    map.user_pmapv_id = version;
+                }
+            }
+        }
+    }
+
     private updatePlatformAccessoryCharacteristics() {
-        this.service.updateCharacteristic(this.platform.Characteristic.Active, this.active ? 1 : 0);
-        this.service.updateCharacteristic(this.platform.Characteristic.CurrentFanState, this.state);
+        if (this.isSwitch) {
+            this.service.updateCharacteristic(this.platform.Characteristic.On, this.active);
+        } else {
+            this.service.updateCharacteristic(this.platform.Characteristic.Active, this.active ? 1 : 0);
+            this.service.updateCharacteristic(this.platform.Characteristic.CurrentFanState, this.state);
+        }
 
         if (this.binConfig.includes('filter')) {
             this.binFilter.updateCharacteristic(this.platform.Characteristic.FilterChangeIndication, this.binFull);
@@ -427,12 +531,12 @@ export class iRobotPlatformAccessory {
                                 this.accessory.context.activeRooms.push(region.region_id + ':' + region.type);
                             }
 
-                            this.service.setCharacteristic(this.platform.Characteristic.TargetFanState, 0);
+                            this.setRoomMode(true);
                         } else {
                             this.accessory.context.activeRooms.splice(this.accessory.context.activeRooms.indexOf(region.region_id + ':' + region.type));
 
                             if (this.accessory.context.activeRooms.length === 0) {
-                                this.service.setCharacteristic(this.platform.Characteristic.TargetFanState, 1);
+                                this.setRoomMode(false);
                             }
                         }
 
@@ -453,33 +557,41 @@ export class iRobotPlatformAccessory {
         }
     }
 
+    /**
+     * Decide whether HomeKit should show the robot as on.
+     *
+     * Without a `status` setting the robot counts as on while it runs a cleaning cycle (`clean`, `quick`, `spot`),
+     * which covers every model family: i, j, s and Braava report `clean`, the 600 and 900 series report `quick`.
+     * A `status` setting of the form `key:value` or `inverted:key:value` overrides this.
+     */
     getHomekitActive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        const configStatus: string[] | boolean[] = (this.platform.config.status ?? 'cycle:clean').split(':');
-
-        switch (configStatus[0]) {
-            case true:
-                return true;
-            case false:
-                return false;
-            case 'inverted':
-                return cleanMissionStatus[configStatus[1] as string] !== configStatus[2];
-            default:
-                return cleanMissionStatus[configStatus[0] as string] === configStatus[1];
+        if (this.platform.config.status === undefined || this.platform.config.status === 'auto') {
+            return CLEANING_CYCLES.includes(cleanMissionStatus.cycle as string);
         }
+
+        return this.matchesStatus(this.platform.config.status, cleanMissionStatus);
     }
 
     getEveInactive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        const configStatus: string[] | boolean[] = (this.platform.config.eveStatus ?? 'inverted:cycle:clean').split(':');
-        switch (configStatus[0]) {
-            case true:
-                return true;
-            case false:
-                return false;
-            case 'inverted':
-                return cleanMissionStatus[configStatus[1] as string] !== configStatus[2];
-            default:
-                return cleanMissionStatus[configStatus[0] as string] === configStatus[1];
+        if (this.platform.config.eveStatus === undefined || this.platform.config.eveStatus === 'auto') {
+            return !CLEANING_CYCLES.includes(cleanMissionStatus.cycle as string);
         }
+
+        return this.matchesStatus(this.platform.config.eveStatus, cleanMissionStatus);
+    }
+
+    private matchesStatus(setting: string | boolean, cleanMissionStatus: { [x: string]: string | boolean }): boolean {
+        if (typeof setting === 'boolean') {
+            return setting;
+        }
+
+        const configStatus: string[] = setting.split(':');
+
+        if (configStatus[0] === 'inverted') {
+            return cleanMissionStatus[configStatus[1]] !== configStatus[2];
+        }
+
+        return cleanMissionStatus[configStatus[0]] === configStatus[1];
     }
 
     /**
@@ -492,7 +604,7 @@ export class iRobotPlatformAccessory {
         this.platform.log.debug('Homekit Requested', this.device.name, '\'s Active State:', this.active ? 'On' : 'Off');
 
         if (this.accessory.context.connected) {
-            return this.active ? 1 : 0;
+            return this.isSwitch ? this.active : (this.active ? 1 : 0);
         } else {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
         }
@@ -595,7 +707,7 @@ export class iRobotPlatformAccessory {
             let args;
 
             try {
-                if (value === 1) {
+                if (value === 1 || value === true) {
                     if (this.starting) {
                         this.platform.log.info('Roomba is already starting a cycle, skipping');
 

@@ -59,7 +59,8 @@ export class MockRobot {
             });
         }
         if (profile.rooms) {
-            this.state.pmaps = [{ pmap_id: 'MOCKPMAP0001', user_pmapv_id: 'v1' }];
+            // The robot lists its maps as `[{ <pmap_id>: <user_pmapv_id> }]`.
+            this.state.pmaps = [{ MOCKPMAP0001: 'v1' }];
             this.regions = [
                 { region_id: '1', type: 'rid', region_name: 'Kitchen' },
                 { region_id: '2', type: 'rid', region_name: 'Living room' },
@@ -70,7 +71,7 @@ export class MockRobot {
 
     /** Version of the map the robot currently considers the latest. */
     get mapVersion() {
-        return this.state.pmaps?.[0].user_pmapv_id;
+        return this.state.pmaps && Object.values(this.state.pmaps[0])[0];
     }
 
     /** Apply a command received on the `cmd` topic. Returns true when the command was understood. */
@@ -176,9 +177,9 @@ export class MockRobot {
 
     /** Publish a new map version, which invalidates `user_pmapv_id` values that clients cached. */
     bumpMap() {
-        const [map] = this.state.pmaps;
+        const [pmapId] = Object.keys(this.state.pmaps[0]);
 
-        map.user_pmapv_id = `v${Number(map.user_pmapv_id.slice(1)) + 1}`;
+        this.state.pmaps[0][pmapId] = `v${Number(this.mapVersion.slice(1)) + 1}`;
     }
 
     setBinFull(full) {

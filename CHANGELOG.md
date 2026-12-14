@@ -1,3 +1,12 @@
+### Unreleased
+- **Changed (breaking):** `status` and `eveStatus` default to `auto`: the Roomba is on while any cleaning cycle (`clean`, `quick`, `spot`) runs. Before, only `clean` counted, so 600 and 900 series never showed as on.
+- Robot errors are logged once with the iRobot app text (new `src/errors.ts`).
+- Fixed error 32 on room-by-room cleaning (#39): the saved `user_pmapv_id` is refreshed from the robot's `pmaps` on every update.
+- Added `accessoryType` (`fan` or `switch`) so Siri "turn on the fan" no longer starts the Roomba (#44).
+- Room-by-room support is read from the robot's capabilities (`cap.maps`), so newer models work without a code change; `c`, `x` and `m` model names are recognised.
+- Mock Roomba: model profiles, error codes, mission completion and the err32 scenario.
+
+
 ### 3.2.5-alpha.6 
 - Added extra logging on extra step after stop + Adjusted how it is executed
 
