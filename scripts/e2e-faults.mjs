@@ -3,7 +3,7 @@
 // The robot is mock 1. The plugin runs in Homebridge, and HomeKit is driven through the Homebridge UI API.
 
 import {
-    compose, countInLog, expectNoCrash, expectStays, homebridgeIsUp, logSince, mock, phase, resetMock, robotConfig, ROBOTS, runScenarios,
+    compose, countInLog, expectNoCrash, expectNoHomebridgeWarnings, expectStays, homebridgeIsUp, logSince, mock, phase, resetMock, robotConfig, ROBOTS, runScenarios,
     scenario, service, setValue, sleep, useDefaultRobot, value, waitConnected, waitFor,
 } from './lib/e2e.mjs';
 
@@ -268,6 +268,7 @@ scenario('The robot reboots (all state reset) while Homebridge is connected', as
 scenario('Nothing crashed in this suite', async () => {
     await fresh();
     expectNoCrash(3600);
+    expectNoHomebridgeWarnings(3600);
     robotConfig(ROBOTS[0]);
 });
 

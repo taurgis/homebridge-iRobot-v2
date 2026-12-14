@@ -23,7 +23,7 @@ area you touch (see the **spec-graph** skill). A change to what the plugin does 
 | `npm run build` | Compiles to `dist/` (CommonJS) |
 | `node scripts/spec-graph-check.mjs` | The spec graph is valid |
 
-CI runs all five on Node 20, 22, 24 and 26. Run them all before you push.
+CI runs all five on Node 22, 24 and 26. Run them all before you push.
 
 ## Rules that are easy to break
 

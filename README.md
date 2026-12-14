@@ -9,7 +9,7 @@ A Homebridge plugin to integrate iRobot Roombas into HomeKit.
 
 This plugin is based on <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a>, but that plugin has not had an update for a long time, so this is a new plugin built on top of it. It is not compatible with the old one: remove the old plugin first, then install this one. The goal is to fix reported bugs and keep the plugin up to date.
 
-It needs **Homebridge 2.0 or newer** and **Node.js 20.19, 22.13, 24 or 26** (or newer within those lines). On Homebridge 1.x, stay on the previous plugin version.
+It needs **Homebridge 2.0 or newer** and **Node.js 22.13, 24 or 26** (or newer within those lines). On Homebridge 1.x, stay on the previous plugin version.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/taurgis)
 
@@ -131,7 +131,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 You can develop the plugin without owning a robot. The repository has a *mock Roomba* (a program that pretends to be a robot) and a Docker setup that runs Homebridge 2 against it.
 
 - Start with [`CONTRIBUTING.md`](CONTRIBUTING.md). It explains the setup step by step. AI coding agents should read [`AGENTS.md`](AGENTS.md) first.
-- Checks (CI runs all of them on Node 20, 22, 24 and 26): `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Checks (CI runs all of them on Node 22, 24 and 26): `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 - Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See [`tools/mock-roomba/README.md`](tools/mock-roomba/README.md).
 - Test the whole stack: `npm run docker:up`, then `npm run test:e2e` (a real Homebridge container and a mock robot: start and stop, errors, dropped connection, broken messages), then `npm run docker:down`. `npm run docker:up:fleet` and `npm run test:e2e:fleet` do the same with six robots, one per model. `npm run test:e2e:faults` and `npm run test:e2e:config` break the robot and the settings on purpose (network loss, broken messages, wrong password, every option). Needs Docker. See `CONTRIBUTING.md`.
 - The pieces: `src/discovery/` finds robots (cloud login, network lookup) and decides what they can do, `src/accessory/` turns robot state into HomeKit services (start with `roombaAccessory.ts`), `src/errors.ts` holds the error table.
@@ -143,7 +143,7 @@ You can develop the plugin without owning a robot. The repository has a *mock Ro
 
 ### Prerequisites
 
-- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (version 2.0 or newer) installed on Node.js 20.19+, 22.13+, 24 or 26. Refer to the link for more information and installation instructions.
+- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (version 2.0 or newer) installed on Node.js 22.13+, 24 or 26. Refer to the link for more information and installation instructions.
 
 
 ### Setup

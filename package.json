@@ -13,7 +13,7 @@
     "url": "https://github.com/taurgis/homebridge-iRobot-v2/issues"
   },
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || ^24.0.0 || ^26.0.0",
+    "node": "^22.13.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^2.0.0"
   },
   "main": "dist/index.js",
@@ -47,6 +47,7 @@
   },
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "iRobot",
     "roomba",
     "homebridge",

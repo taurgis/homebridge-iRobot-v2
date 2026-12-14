@@ -263,6 +263,22 @@ export function expectNoCrash(seconds = 900) {
     console.log('ok: no crashes in the log');
 }
 
+/**
+ * Fail when Homebridge itself complains about the plugin: a value HomeKit does not accept, a deprecated API, a Node warning.
+ * These do not crash anything but they show that the plugin will break on a later Homebridge (the Verified by Homebridge
+ * review looks for them too).
+ */
+export function expectNoHomebridgeWarnings(seconds = 900) {
+    const log = logSince(seconds);
+
+    for (const bad of ['supplied illegal value', 'DeprecationWarning', 'deprecated', 'MaxListenersExceededWarning', 'generated a warning']) {
+        if (log.includes(bad)) {
+            throw new Error(`The Homebridge log contains "${bad}"`);
+        }
+    }
+    console.log('ok: Homebridge has no complaints about the plugin');
+}
+
 /** Run a `docker compose` command in the repository (for example `stop mock-roomba`). */
 export function compose(...args) {
     return execFileSync('docker', ['compose', ...args], { encoding: 'utf8' });
