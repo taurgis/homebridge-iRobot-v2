@@ -1,26 +1,26 @@
 import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, Service, Characteristic } from 'homebridge';
 
+import { RoombaAccessory } from './accessory/roombaAccessory';
 import { resolveConfig, ResolvedConfig } from './config';
+import { getRoombas, Robot, toCachedRobot } from './getRoombas';
+import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import type { RoombaContext } from './types/roombaContext';
 
-import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
-import { iRobotPlatformAccessory } from './platformAccessory';
-import { getRoombas, Robot, toCachedRobot } from './getRoombas';
-
 /**
- * HomebridgePlatform
+ * The Homebridge platform of this plugin.
  *
- * This class is the main constructor for the iRobot Homebridge plugin.
+ * Homebridge creates one instance. It restores the accessories it saved in its cache, finds the robots (see
+ * `getRoombas`) and creates one `RoombaAccessory` per robot.
  */
-export class iRobotPlatform implements DynamicPlatformPlugin {
+export class RoombaPlatform implements DynamicPlatformPlugin {
     public readonly Service: typeof Service;
     public readonly Characteristic: typeof Characteristic;
 
     /** The settings with every default applied (see `config.ts`). */
     public readonly config: ResolvedConfig;
 
-    /** Accessories that Homebridge restored from its cache, waiting to be matched with a discovered robot. */
-    public readonly accessories: PlatformAccessory<RoombaContext>[] = [];
+    /** Accessories that Homebridge restored from its cache, by UUID, waiting to be matched with a discovered robot. */
+    public readonly accessories = new Map<string, PlatformAccessory<RoombaContext>>();
 
     constructor(
         public readonly log: Logger,
@@ -40,20 +40,14 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
         });
     }
 
-    /**
-   * This function is invoked when homebridge restores cached accessories from disk at startup.
-   * It should be used to setup event handlers for characteristics and update respective values.
-   */
+    /** Homebridge calls this once for every accessory it restores from its cache at startup. */
     configureAccessory(accessory: PlatformAccessory<RoombaContext>) {
         this.log.info('Loading accessory from cache:', accessory.displayName);
 
-        // add the restored accessory to the accessories cache so we can track if it has already been registered
-        this.accessories.push(accessory);
+        this.accessories.set(accessory.UUID, accessory);
     }
 
-    /**
-   * Register discovered devices as accessories.
-   */
+    /** Find the robots and create or restore the accessory of each one. */
     async discoverDevices() {
         if (!this.config.manualDiscovery && (!this.config.email || !this.config.password)) {
             this.log.warn('No email or password provided. Exiting setup');
@@ -61,54 +55,45 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
             return;
         }
 
-        const roombas = await getRoombas(this.config, this.log);
+        const robots = await getRoombas(this.config, this.log);
 
-        // loop over the discovered devices and register each one if it has not already been registered
-        for (const device of roombas) {
+        for (const robot of robots) {
             if (this.config.disableMultiRoom) {
-                device.multiRoom = false;
+                robot.multiRoom = false;
             }
 
             try {
-                this.addRobot(device);
+                this.addRobot(robot);
             } catch (err) {
                 // One broken robot must not keep the others from starting.
-                this.log.error('Could not set up roomba', device.name, ':', String(err));
+                this.log.error('Could not set up roomba', robot.name, ':', String(err));
             }
         }
     }
 
     /** Create the accessory of one robot, or restore the cached one. */
-    private addRobot(device: Robot) {
-        // Use the device's blid as part of the UUID to make sure a unique ID is created
-        const uuid = this.api.hap.uuid.generate(device.blid);
+    private addRobot(robot: Robot) {
+        // The UUID comes from the robot's blid (its unique id), so a robot keeps its HomeKit identity across restarts.
+        const uuid = this.api.hap.uuid.generate(robot.blid);
+        const cached = this.accessories.get(uuid);
 
-        /*
-         * See if an accessory with the same uuid has already been registered and restored from
-         * the cached devices we stored in the `configureAccessory` method above
-        */
-        const existingAccessory = this.accessories.find(accessory => accessory.UUID === uuid);
-
-        if (existingAccessory) {
-            // the Roomba already exists
-            this.log.info('Restoring existing accessory from cache:', existingAccessory.displayName);
+        if (cached) {
+            this.log.info('Restoring existing accessory from cache:', cached.displayName);
 
             // The custom UI reads the address and model from here, and the address can change between runs.
-            existingAccessory.context.device = toCachedRobot(device);
+            cached.context.device = toCachedRobot(robot);
 
-            new iRobotPlatformAccessory(this, existingAccessory, device);
+            new RoombaAccessory(this, cached, robot);
 
-            this.api.updatePlatformAccessories([existingAccessory]);
+            this.api.updatePlatformAccessories([cached]);
         } else {
-            // the Roomba does not yet exist, so we need to create it
-            this.log.info('Adding new accessory:', device.name);
+            this.log.info('Adding new accessory:', robot.name);
 
-            // create a new accessory
-            const accessory = new this.api.platformAccessory<RoombaContext>(device.name, uuid);
+            const accessory = new this.api.platformAccessory<RoombaContext>(robot.name, uuid);
 
-            accessory.context.device = toCachedRobot(device);
+            accessory.context.device = toCachedRobot(robot);
 
-            new iRobotPlatformAccessory(this, accessory, device);
+            new RoombaAccessory(this, accessory, robot);
 
             this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
         }

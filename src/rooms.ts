@@ -114,3 +114,43 @@ export function mergeMapUpdate(maps: SavedMap[] | undefined, lastCommand: LastCo
 
     return saved.map((map, index) => (index === mapIndex ? merged : map));
 }
+
+/** One map version that `refreshMapVersions` changed. */
+export interface MapVersionChange {
+    pmapId: string;
+    from: string;
+    to: string;
+}
+
+/**
+ * Copy the current map versions from the robot into the saved maps.
+ *
+ * The robot lists its maps as `pmaps: [{ "<pmap_id>": "<user_pmapv_id>" }]`. A mission for a room must carry the
+ * newest `user_pmapv_id`; the robot refuses it with error 32 otherwise. The version changes whenever the map is
+ * edited or a whole-home clean runs (issue #39), so reading it from every state message keeps the saved one fresh.
+ *
+ * @param maps - The saved maps. Changed in place, because they are the accessory's saved context.
+ * @param pmaps - The `pmaps` field of the robot state, when the robot reports one
+ *
+ * @returns The versions that were updated, for logging
+ */
+export function refreshMapVersions(maps: SavedMap[] | undefined, pmaps: Record<string, string>[] | undefined): MapVersionChange[] {
+    const changes: MapVersionChange[] = [];
+
+    if (!maps || !Array.isArray(pmaps)) {
+        return changes;
+    }
+
+    for (const entry of pmaps) {
+        for (const [pmapId, version] of Object.entries(entry)) {
+            const map = maps.find(saved => saved.pmap_id === pmapId);
+
+            if (map && map.user_pmapv_id !== version) {
+                changes.push({ pmapId, from: map.user_pmapv_id, to: version });
+                map.user_pmapv_id = version;
+            }
+        }
+    }
+
+    return changes;
+}

@@ -13,7 +13,7 @@ tags: [src/index.ts, src/platform.ts, src/settings.ts, src/config.ts, test/platf
 ## Responsibility
 
 `index.ts` registers the platform under the alias `iRobotPlatform` (the `platform` value users put
-in `config.json`). `platform.ts` (`iRobotPlatform`) is the object Homebridge creates from that
+in `config.json`). `platform.ts` (`RoombaPlatform`) is the object Homebridge creates from that
 config. It decides which robots exist and gives each one an accessory. `settings.ts` holds the
 platform alias and the plugin name (`homebridge-irobot-v2`); both must match `package.json` and
 `config.schema.json`.

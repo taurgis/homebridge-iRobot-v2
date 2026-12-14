@@ -5,7 +5,7 @@ title: Rooms — saved maps, room switches and map versions
 status: active
 parent: accessory
 references: [mock-roomba, errors]
-tags: [src/platformAccessory.ts, src/rooms.ts, test/rooms.test.ts, issue-39]
+tags: [src/accessory/roomSwitches.ts, src/rooms.ts, test/rooms.test.ts, test/accessory/roomSwitches.test.ts, issue-39]
 ---
 
 # Rooms
@@ -58,8 +58,8 @@ to try again ([[errors]]). The mock reproduces this ([[mock-roomba]]).
 
 ## Checked by
 
-`test/rooms.test.ts` (selection, subtypes, `keepKnownRooms`), `test/accessory.test.ts` (the region list that is sent, room switch identity and cleanup),
-`test/plugin.test.ts` (map version refresh), `test/mockRobot.test.ts` (error 32 in the mock).
+`test/rooms.test.ts` (selection, subtypes, `keepKnownRooms`, `mergeMapUpdate`, `refreshMapVersions`),
+`test/accessory/roomSwitches.test.ts` (switch identity, listeners and cleanup), `test/accessory/roombaAccessory.test.ts` (the region list that is sent, learning rooms from a mission, map version refresh), `test/mockRobot.test.ts` (error 32 in the mock).
 
 ## Known limits
 

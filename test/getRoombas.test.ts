@@ -15,7 +15,7 @@ vi.mock('child_process', () => ({
     },
 }));
 
-import { getRoombas } from '../src/getRoombas';
+import { getModel, getMultiRoom, getRoombas } from '../src/getRoombas';
 import { resolveConfig } from '../src/config';
 
 const log = {
@@ -154,5 +154,20 @@ describe('getRoombas', () => {
 
         expect(await getRoombas(resolveConfig({ name: 'iRobot', email: 'me', password: 'pw' }), log)).toEqual([]);
         expect(log.error).toHaveBeenCalled();
+    });
+});
+
+describe('model detection', () => {
+    it('uses the capabilities the robot reports before the model number', () => {
+        expect(getMultiRoom('c9', { maps: 1 })).toBe(true);
+        expect(getMultiRoom('i7', { maps: 0 })).toBe(false);
+        expect(getMultiRoom('i7', { pose: 1 })).toBe(true); // no `maps` key: fall back to the model number
+        expect(getMultiRoom('980')).toBe(false);
+    });
+
+    it('keeps the model name of newer series', () => {
+        expect(getModel('c955020')).toBe('c9');
+        expect(getModel('m613020')).toBe('m6');
+        expect(getModel('R690020')).toBe('690');
     });
 });
