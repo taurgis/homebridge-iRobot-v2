@@ -1,4 +1,4 @@
-import type { CachedRobot } from '../getRoombas';
+import type { CachedRobot } from '../discovery/robot';
 import type { SavedMap } from './robotState';
 
 /**

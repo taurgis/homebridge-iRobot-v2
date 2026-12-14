@@ -129,7 +129,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 - Checks: `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. See `CONTRIBUTING.md`.
 - Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See `tools/mock-roomba/README.md`.
-- The pieces: `src/getRoombas.ts` finds robots and decides what they can do, `src/accessory/` turns robot state into HomeKit services (start with `roombaAccessory.ts`), `src/errors.ts` holds the error table.
+- The pieces: `src/discovery/` finds robots (cloud login, network lookup) and decides what they can do, `src/accessory/` turns robot state into HomeKit services (start with `roombaAccessory.ts`), `src/errors.ts` holds the error table.
 
 ## TODO: 
   

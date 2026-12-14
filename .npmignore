@@ -1,7 +1,7 @@
 # Ignore source code
 src
 
-# Agent and spec tooling (the leading slash keeps `dist/scripts` in the package)
+# Agent and spec tooling (the leading slash matches only the top-level folder)
 /.agents
 /.claude
 /.githooks

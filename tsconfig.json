@@ -10,7 +10,6 @@
     "rootDir": "./src/",
     "strict": true,
     "esModuleInterop": true,
-    "allowJs": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
   },

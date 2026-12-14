@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
     failFor: '' as string,
 }));
 
-vi.mock('../src/getRoombas', async (importOriginal) => ({ ...(await importOriginal<object>()), getRoombas: mocks.getRoombas }));
+vi.mock('../src/discovery/discoverRobots', () => ({ discoverRobots: mocks.getRoombas }));
 vi.mock('../src/accessory/roombaAccessory', () => ({
     RoombaAccessory: class {
         constructor(_platform: unknown, _accessory: unknown, device: { name: string }) {

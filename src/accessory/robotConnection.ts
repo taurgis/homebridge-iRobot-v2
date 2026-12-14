@@ -1,5 +1,5 @@
 import dorita980 from '@karlvr/dorita980';
-import type { Robot } from '../getRoombas';
+import type { Robot } from '../discovery/robot';
 import type { RobotState } from '../types/robotState';
 import { initialCipherIndex, ROBOT_CIPHERS, shouldTryDifferentCipher } from './ciphers';
 import type { RobotLog } from './robotLog';

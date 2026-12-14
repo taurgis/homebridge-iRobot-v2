@@ -33,8 +33,8 @@ under the `alpha` tag, any other under `latest`. The workflow also prepends the 
 
 The npm package ships `dist/` and the config files only. `.npmignore` excludes sources, tests,
 tooling and the agent files. A pattern without a leading `/` matches at any depth, so repo-only
-folders are written `/scripts`, `/tools`, `/specs`; an unanchored `scripts` would also remove
-`dist/scripts`, which the plugin needs ([[discovery]]). Check with `npm pack --dry-run`.
+folders are written `/scripts`, `/tools`, `/specs`, so they never match a folder inside `dist/`.
+Check with `npm pack --dry-run`.
 
 ## Documentation
 

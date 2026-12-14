@@ -4,7 +4,7 @@
  * A robot accepts one of two cipher suites, depending on its firmware. The plugin tries them in order.
  */
 
-import type { Robot } from '../getRoombas';
+import type { Robot } from '../discovery/robot';
 
 export const ROBOT_CIPHERS = ['AES128-SHA256', 'TLS_AES_256_GCM_SHA384'];
 
