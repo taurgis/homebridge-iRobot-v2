@@ -11,14 +11,18 @@ parent: goal-homebridge-irobot
 ## Shape
 
 ```
-Homebridge ──loads──▶ index.ts ──registers──▶ platform.ts (iRobotPlatform)
+Homebridge ──loads──▶ index.ts ──registers──▶ platform.ts (RoombaPlatform) ◀── config.ts (resolveConfig)
                                                  │ discoverDevices()
                               getRoombas.ts ◀────┤  (spawns src/scripts/*.js)
                                                  │ one per robot
                                                  ▼
-                                   platformAccessory.ts ──MQTT/TLS──▶ robot
-                                     ├─ cleaningPower.ts   (fan speed ⇄ robot setting)
-                                     └─ errors.ts          (error code ⇄ text)
+                              accessory/roombaAccessory.ts (RoombaAccessory)
+                                ├─ accessory/robotConnection.ts ──MQTT/TLS──▶ robot
+                                ├─ accessory/homekitState.ts, activeStatus.ts, binSensors.ts  (pure)
+                                ├─ accessory/roomSwitches.ts + rooms.ts  (room switches, saved maps)
+                                ├─ cleaningPower.ts   (fan speed ⇄ robot setting)
+                                └─ errors.ts          (error code ⇄ text)
+types/  robotState.ts, roombaContext.ts, dorita980.d.ts
 
 homebridge-ui/ (custom settings page)         tools/mock-roomba/ (simulated robot, tests, Docker)
 ```

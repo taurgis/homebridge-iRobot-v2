@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../src/getRoombas', async (importOriginal) => ({ ...(await importOriginal<object>()), getRoombas: mocks.getRoombas }));
-vi.mock('../src/platformAccessory', () => ({
-    iRobotPlatformAccessory: class {
+vi.mock('../src/accessory/roombaAccessory', () => ({
+    RoombaAccessory: class {
         constructor(_platform: unknown, _accessory: unknown, device: { name: string }) {
             if (device.name === mocks.failFor) {
                 throw new Error('boom');
@@ -19,7 +19,7 @@ vi.mock('../src/platformAccessory', () => ({
     },
 }));
 
-import { iRobotPlatform } from '../src/platform';
+import { RoombaPlatform } from '../src/platform';
 
 function setup(config: object) {
     const log = { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() };
@@ -33,7 +33,7 @@ function setup(config: object) {
             constructor(public displayName: string, public UUID: string) {}
         },
     };
-    const platform = new iRobotPlatform(log as unknown as Logger, config as PlatformConfig, api as unknown as API);
+    const platform = new RoombaPlatform(log as unknown as Logger, config as PlatformConfig, api as unknown as API);
 
     return { platform, log, api };
 }

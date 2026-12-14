@@ -5,7 +5,7 @@ title: Errors — robot error codes in the log
 status: active
 parent: accessory
 references: [rooms, mock-roomba]
-tags: [src/errors.ts, test/plugin.test.ts]
+tags: [src/errors.ts, test/errors.test.ts, test/accessory/roombaAccessory.test.ts]
 ---
 
 # Errors
@@ -32,4 +32,4 @@ text the iRobot app shows, so a user reading the Homebridge log learns what is w
 
 ## Checked by
 
-`test/plugin.test.ts` (log once, recovery, text lookup).
+`test/errors.test.ts` (text lookup) and `test/accessory/roombaAccessory.test.ts` (log once, recovery, text lookup).

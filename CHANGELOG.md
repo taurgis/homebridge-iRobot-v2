@@ -1,3 +1,10 @@
+### Unreleased (6)
+- Refactor: `src/platformAccessory.ts` (942 lines) is split into `src/accessory/`: `roombaAccessory.ts`, `robotConnection.ts`, `roomSwitches.ts`, `homekitState.ts`, `activeStatus.ts`, `binSensors.ts`, `ciphers.ts`, `serviceHelpers.ts` and `robotLog.ts`. Classes are renamed `RoombaPlatform` and `RoombaAccessory`. The `platform` value in `config.json` (`iRobotPlatform`) does not change.
+- Fixed: closing a robot connection (cipher change, retry after a reconnect storm, shutdown) now removes the old client's listeners and always calls `end()`, so no second client keeps running. The retry timer is cancelled on shutdown.
+- HomeKit values use the HAP constants (`CurrentFanState.BLOWING_AIR` and so on) instead of numbers. Ten near-identical read handlers became one helper.
+- Log messages start with `[robot name]`, are normal sentences, and use `warn` for things the user can fix.
+- Tests: the prototype hack is gone. Tests now build a real accessory with a fake robot client (`test/helpers/`).
+
 ### Unreleased (5)
 - Types: `noImplicitAny` is on. The robot state (`RobotState`), the saved maps and `accessory.context` (`RoombaContext`) are typed, and `src/dorita980.ts` is now `src/types/dorita980.d.ts`.
 - All settings and their defaults are read in one place, `resolveConfig` in `src/config.ts`. A test checks that each default equals the one in `config.schema.json`.

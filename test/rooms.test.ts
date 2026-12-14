@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, roomSwitchSubtype } from '../src/rooms';
+import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, refreshMapVersions, roomSwitchSubtype } from '../src/rooms';
 
 describe('room selection', () => {
     it('adds a room once', () => {
@@ -86,5 +86,24 @@ describe('merging a mission into the saved maps', () => {
 
         mergeMapUpdate(saved, { pmap_id: 'A', user_pmapv_id: 'v2', regions: [{ region_id: '9', type: 'rid' }] });
         expect(JSON.stringify(saved)).toBe(before);
+    });
+});
+
+describe('refreshing map versions (issue #39)', () => {
+    it('updates a stale user_pmapv_id from the robot state and reports the change', () => {
+        const maps = [{ pmap_id: 'A', user_pmapv_id: 'v1', regions: [] }];
+        const changes = refreshMapVersions(maps, [{ A: 'v2' }, { UNKNOWN: 'v9' }]);
+
+        expect(maps).toEqual([{ pmap_id: 'A', user_pmapv_id: 'v2', regions: [] }]);
+        expect(changes).toEqual([{ pmapId: 'A', from: 'v1', to: 'v2' }]);
+    });
+
+    it('reports nothing when the version is current', () => {
+        expect(refreshMapVersions([{ pmap_id: 'A', user_pmapv_id: 'v1', regions: [] }], [{ A: 'v1' }])).toEqual([]);
+    });
+
+    it('ignores robots without maps', () => {
+        expect(refreshMapVersions(undefined, [{ A: 'v2' }])).toEqual([]);
+        expect(refreshMapVersions([], undefined)).toEqual([]);
     });
 });
