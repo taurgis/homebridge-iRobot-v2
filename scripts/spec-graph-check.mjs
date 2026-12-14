@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Validates the repo's spec graph: every .md file whose frontmatter carries `id` and
 // `type` is a spec node. Checks duplicate ids, dangling parent/depends-on/references/
-// implements/covers links, and parent cycles. Mirrors what the host's spec_validate
+// implements/covers links, parent cycles, unknown `status` values, missing parents and
+// `tags` paths that no longer exist. Mirrors what the host's spec_validate
 // reports, so agents in harnesses without the spec tools can run
 // the same gate: `node scripts/spec-graph-check.mjs` (exit 1 on any finding).
 //
@@ -9,7 +10,7 @@
 // scripts/spec-hooks.mjs. SPEC_GRAPH_CHECK_SKIP=1 exits 0 without checking.
 
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const SKIP_DIRS = new Set([".git", "dist", "node_modules", ".thinkrail"]);
@@ -45,6 +46,7 @@ function stagedSpecFiles(root) {
     }
 }
 const LINK_FIELDS = ["parent", "depends-on", "references", "implements", "covers"];
+const STATUSES = new Set(["draft", "active", "stale", "done", "deprecated"]);
 const LIST_FIELDS = new Set(["depends-on", "references", "implements", "covers", "tags"]);
 
 function* walk(dir) {
@@ -163,6 +165,24 @@ function main() {
             const links = Array.isArray(value) ? value : [value];
             for (const link of links) {
                 if (!nodes.has(link)) errors.push(`${rel}: ${field} -> "${link}" has no spec with that id`);
+            }
+        }
+    }
+
+    // Lifecycle, hierarchy and code paths. A `tags` entry that contains "/" or "." is a path into the repository
+    // and must exist, so a spec cannot keep pointing at a file that was renamed or deleted.
+    for (const node of nodes.values()) {
+        const rel = relative(root, node.path);
+        const { status, type, parent, tags } = node.fields;
+        if (status !== undefined && !STATUSES.has(status)) {
+            errors.push(`${rel}: status "${status}" is not one of ${[...STATUSES].join(", ")}`);
+        }
+        if (type !== "goal-and-requirements" && (typeof parent !== "string" || parent === "")) {
+            errors.push(`${rel}: only the goal-and-requirements spec may have no parent`);
+        }
+        for (const tag of Array.isArray(tags) ? tags : []) {
+            if (/[/.]/.test(tag) && !existsSync(join(root, tag))) {
+                errors.push(`${rel}: tag "${tag}" is not a path that exists in the repository`);
             }
         }
     }

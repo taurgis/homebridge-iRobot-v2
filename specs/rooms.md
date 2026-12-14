@@ -2,10 +2,10 @@
 id: rooms
 type: submodule-design
 title: Rooms — saved maps, room switches and map versions
-status: draft
+status: active
 parent: accessory
 references: [mock-roomba, errors]
-tags: [src/platformAccessory.ts, issue-39]
+tags: [src/platformAccessory.ts, src/rooms.ts, test/rooms.test.ts, issue-39]
 ---
 
 # Rooms
@@ -32,8 +32,12 @@ So a room switch appears only after that room has been cleaned once from the iRo
   room. Turning one on selects its map as the active map, adds the region to `activeRooms` and switches the
   main service to room-by-room mode ([[accessory]]). Turning the last one off switches back to
   cleaning everywhere. Only one map is active at a time.
+- Every learned or updated map rebuilds the room switches and clears the selection (`activeRooms`
+  becomes empty). Room mode itself is not reset by that, so the mode can say "room by room" with no
+  room selected; starting then does nothing and logs a warning ([[accessory]]).
 - Starting a clean in room-by-room mode sends `cleanRoom` with `ordered: 1`, the active map's
-  `pmap_id` and `user_pmapv_id`, and the full region objects of the active rooms.
+  `pmap_id` and `user_pmapv_id`, and the full region objects of the selected rooms, in the order the
+  user switched them on (`ordered: 1` makes the robot follow that order).
 
 ## Map versions and error 32
 
@@ -45,6 +49,14 @@ Contract: every state message that lists `pmaps` (`[{ "<pmap_id>": "<user_pmapv_
 the saved versions, so the next room mission carries the current one. Error 32 is logged as a hint
 to try again ([[errors]]). The mock reproduces this ([[mock-roomba]]).
 
-## Known deviations
+## Checked by
 
-- The room switch names use ids, not the room names the robot knows.
+`test/rooms.test.ts` (selection), `test/accessory.test.ts` (the region list that is sent),
+`test/plugin.test.ts` (map version refresh), `test/mockRobot.test.ts` (error 32 in the mock).
+
+## Known limits
+
+- The room switch names use ids, not the room names the robot knows; the robot does not tell them
+  over the local connection.
+- Only rooms cleaned once from the iRobot app, on one active map at a time, can be selected
+  (the README says room-by-room is only tested with one map).

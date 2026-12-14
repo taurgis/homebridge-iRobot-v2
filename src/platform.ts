@@ -2,7 +2,7 @@ import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, 
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { iRobotPlatformAccessory } from './platformAccessory';
-import { getRoombas } from './getRoombas';
+import { getRoombas, Robot } from './getRoombas';
 
 /**
  * HomebridgePlatform
@@ -46,7 +46,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
    * Register discovered devices as accessories.
    */
     discoverDevices() {
-        if (!this.config.manualDiscovery && (this.config.email === undefined || this.config.password === undefined)) {
+        if (!this.config.manualDiscovery && (!this.config.email || !this.config.password)) {
             this.log.warn('No email or password provided. Exiting setup');
 
             return;
@@ -60,33 +60,48 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
                 device.multiRoom = false;
             }
 
-            // Use the device's blid as part of the UUID to make sure a unique ID is created
-            const uuid = this.api.hap.uuid.generate(device.blid);
-
-            /*
-             * See if an accessory with the same uuid has already been registered and restored from
-             * the cached devices we stored in the `configureAccessory` method above
-            */
-            const existingAccessory = this.accessories.find(accessory => accessory.UUID === uuid);
-
-            if (existingAccessory) {
-                // the Roomba already exists
-                this.log.info('Restoring existing accessory from cache:', existingAccessory.displayName);
-
-                new iRobotPlatformAccessory(this, existingAccessory, device);
-            } else {
-                // the Roomba does not yet exist, so we need to create it
-                this.log.info('Adding new accessory:', device.name);
-
-                // create a new accessory
-                const accessory = new this.api.platformAccessory(device.name, uuid);
-
-                accessory.context.device = device;
-
-                new iRobotPlatformAccessory(this, accessory, device);
-
-                this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+            try {
+                this.addRobot(device);
+            } catch (err) {
+                // One broken robot must not keep the others from starting.
+                this.log.error('Could not set up roomba', device.name, ':', String(err));
             }
+        }
+    }
+
+    /** Create the accessory of one robot, or restore the cached one. */
+    private addRobot(device: Robot) {
+        // Use the device's blid as part of the UUID to make sure a unique ID is created
+        const uuid = this.api.hap.uuid.generate(device.blid);
+
+        /*
+         * See if an accessory with the same uuid has already been registered and restored from
+         * the cached devices we stored in the `configureAccessory` method above
+        */
+        const existingAccessory = this.accessories.find(accessory => accessory.UUID === uuid);
+
+        if (existingAccessory) {
+            // the Roomba already exists
+            this.log.info('Restoring existing accessory from cache:', existingAccessory.displayName);
+
+            // The custom UI reads the address and model from here, and the address can change between runs.
+            existingAccessory.context.device = device;
+
+            new iRobotPlatformAccessory(this, existingAccessory, device);
+
+            this.api.updatePlatformAccessories([existingAccessory]);
+        } else {
+            // the Roomba does not yet exist, so we need to create it
+            this.log.info('Adding new accessory:', device.name);
+
+            // create a new accessory
+            const accessory = new this.api.platformAccessory(device.name, uuid);
+
+            accessory.context.device = device;
+
+            new iRobotPlatformAccessory(this, accessory, device);
+
+            this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
         }
     }
 }

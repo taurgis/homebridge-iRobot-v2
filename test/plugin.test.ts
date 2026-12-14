@@ -69,6 +69,12 @@ describe('active state', () => {
         expect(accessoryWith({ status: 'inverted:phase:charge' }).active({ cycle: 'none', phase: 'run' })).toBe(true);
         expect(accessoryWith({ status: true }).active({ cycle: 'none', phase: 'charge' })).toBe(true);
     });
+
+    it('accepts true and false as text, which is what the settings form writes', () => {
+        expect(accessoryWith({ status: 'true' }).active({ cycle: 'none', phase: 'charge' })).toBe(true);
+        expect(accessoryWith({ status: 'false' }).active({ cycle: 'clean', phase: 'run' })).toBe(false);
+        expect(accessoryWith({ eveStatus: 'false' }).eveInactive({ cycle: 'none', phase: 'charge' })).toBe(false);
+    });
 });
 
 describe('error logging', () => {

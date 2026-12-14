@@ -54,7 +54,7 @@ declare module '@karlvr/dorita980' {
       getSKU(): Promise<fullRobotState>;
       start(): Promise<{ 'ok': null }>;
       clean(): Promise<{ 'ok': null }>;
-      cleanRoom(callback?: (args) => Promise<{ 'ok': null }>): this;
+      cleanRoom(mission: object): Promise<{ 'ok': null }>;
       pause(): Promise<{ 'ok': null }>;
       stop(): Promise<{ 'ok': null }>;
       resume(): Promise<{ 'ok': null }>;

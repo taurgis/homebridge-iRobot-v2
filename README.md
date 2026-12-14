@@ -111,6 +111,14 @@ The slider sits at 33, 66 or 100 to match the robot. Setting it to 0 is ignored,
 
 With `status` left on `auto`, the Roomba counts as on while a cleaning cycle runs. The robot reports the cycle in `cleanMissionStatus.cycle`: `clean` on i, j, s and Braava models, `quick` on 600 and 900 series, and `spot` for spot cleaning. Older versions only looked for `clean`, so 600 and 900 series robots never showed as on unless `status` was set by hand. Pick another value in `status` or `eveStatus` to override.
 
+## Low battery warning
+
+HomeKit shows the low battery warning while the robot is not on its dock and its battery is below `lowBattery` percent (default 20). A robot that is charging never warns, because it is about to recover. Set `lowBattery` to `0` to turn the warning off. Versions before this fix did the opposite and warned only while charging.
+
+## If you rename a robot
+
+Renaming a robot in the iRobot app used to stop the plugin from starting that robot, because Homebridge refused a second service with the same id. The plugin now keeps the existing services and renames them.
+
 ## Errors in the log
 
 When the robot reports an error, the log shows the code and the app text once, for example `reports error 2: Main brushes stuck`, and says when it clears.
@@ -119,7 +127,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ## For contributors and agents
 
-- Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Checks: `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. See `CONTRIBUTING.md`.
 - Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See `tools/mock-roomba/README.md`.
 - The pieces: `src/getRoombas.ts` finds robots and decides what they can do, `src/platformAccessory.ts` turns robot state into HomeKit services, `src/errors.ts` holds the error table.
 
@@ -129,7 +137,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ### Prerequisites
 
-- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (at least v1.3.5) or [HOOBS](https://hoobs.org) (at least v4) installed. Refer to the links for more information and installation instructions.
+- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (v1.8 or newer, including v2) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.
 
 
 ### Setup

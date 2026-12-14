@@ -50,38 +50,45 @@ req.on('error', error => {
 
 req.end();
 
+// The login answers are never printed whole: error output is shown in the Homebridge log, and a raw
+// response or request object would contain the iRobot password.
+function describeGigyaError(body) {
+    return [body && body.errorCode, body && body.errorMessage, body && body.errorDetails].filter(Boolean).join(' ') || 'no details';
+}
+
 function loginGigyaResponseHandler(error, response, body) {
     if (error) {
-        console.error('Fatal error logging into Gigya API. Please check your credentials or Gigya API Key.', error);
+        console.error('Fatal error logging into Gigya API:', error.message);
         process.exit(0);
     }
 
     if ([401, 403].includes(response.statusCode)) {
-        console.error('Authentication error. Check your credentials.', response);
+        console.error('Authentication error. Check your credentials. Gigya answered with status', response.statusCode);
         process.exit(0);
     } else if (response.statusCode === 400) {
-        console.error(response);
+        console.error('Gigya refused the login request with status 400.');
         process.exit(0);
     } else if (response.statusCode === 200) {
         handleGigyaSuccess(body);
     } else {
-        console.error('Unexpected response. Checking again...');
+        console.error('Unexpected response from Gigya, status', response.statusCode);
+        process.exit(0);
     }
 }
 
 function handleGigyaSuccess(body) {
     if (body.statusCode === 403) {
-        console.error('Authentication error. Please check your credentials.', body);
+        console.error('Authentication error. Please check your credentials.', describeGigyaError(body));
         process.exit(0);
     }
     if (body.statusCode === 400) {
-        console.error('Error logging into Gigya API.', body);
+        console.error('Error logging into Gigya API.', describeGigyaError(body));
         process.exit(0);
     }
     if (body.statusCode === 200 && body.errorCode === 0 && body.UID && body.UIDSignature && body.signatureTimestamp && body.sessionInfo && body.sessionInfo.sessionToken) {
         loginToIRobot(body);
     } else {
-        console.error('Error logging into iRobot account. Missing fields in login response.', body);
+        console.error('Error logging into iRobot account, the login response has missing fields.', describeGigyaError(body));
         process.exit(0);
     }
 }
@@ -136,13 +143,13 @@ function loginToIRobot(body, server = 1) {
 
 function loginIrobotResponseHandler(error, response, body) {
     if (error) {
-        console.error('Fatal error logging into iRobot account. Please check your credentials or API Key.', error);
+        console.error('Fatal error logging into iRobot account:', error.message);
         process.exit(0);
     }
     if (body && body.robots) {
         printRobots(body.robots);
     } else {
-        console.error('Fatal error logging into iRobot account. Please check your credentials or API Key.', body);
+        console.error('Fatal error logging into iRobot account: no robots in the answer, status', response && response.statusCode);
         process.exit(0);
     }
 }

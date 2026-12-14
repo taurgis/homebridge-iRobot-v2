@@ -2,7 +2,7 @@
 id: architecture
 type: architecture-design
 title: homebridge-irobot-v2 — architecture and cross-cutting decisions
-status: draft
+status: active
 parent: goal-homebridge-irobot
 ---
 
@@ -26,6 +26,14 @@ homebridge-ui/ (custom settings page)         tools/mock-roomba/ (simulated robo
 Each box is described by a spec: [[platform]], [[discovery]], [[accessory]], [[rooms]],
 [[cleaning-power]], [[errors]], [[config]], [[custom-ui]], [[mock-roomba]], [[delivery]].
 
+## Dependencies between modules
+
+`platform` uses `discovery` (to get robots) and `accessory` (one per robot). `accessory` uses
+`rooms`, `cleaning-power`, `errors` and reads `config`. `discovery` reads `config`. These modules
+never call upwards: `rooms`, `cleaning-power` and `errors` hold pure logic that knows nothing about
+Homebridge. `custom-ui` shares only the cached-accessory data and the config with the rest.
+`mock-roomba` and `delivery` are not imported by the plugin; they check it from outside.
+
 ## Decisions
 
 **D1. Platform plugin with one accessory per robot.** The accessory UUID is generated from the
@@ -33,8 +41,10 @@ robot's BLID (its unique id), so a robot keeps its HomeKit identity across resta
 changes. See [[platform]].
 
 **D2. Discovery runs in child processes.** The credential and IP lookups are small standalone
-scripts, started with `spawnSync`. Their output is JSON on stdout. This keeps the legacy cloud and
-UDP code out of the plugin process and lets `discoverDevices` stay synchronous. See [[discovery]].
+scripts, started with `spawnSync` under the same Node that runs Homebridge, with a time limit.
+Their result is JSON on stdout and their problems are text on stderr. This keeps the legacy cloud
+and UDP code out of the plugin process and lets `discoverDevices` stay synchronous. The price is
+that Homebridge's event loop is blocked while a lookup runs. See [[discovery]].
 
 **D3. The robot reports state; the plugin never polls.** `@karlvr/dorita980` keeps one MQTT
 connection per robot and emits a `state` event on every robot message. The accessory caches the
@@ -43,8 +53,10 @@ latest values and answers HomeKit reads from the cache; a read while disconnecte
 [[accessory]].
 
 **D4. Cached HomeKit services are state the plugin does not control.** Homebridge stores services
-on disk between runs. Any change to a service type or name must remove the old service in code,
-otherwise users get duplicate tiles. See [[accessory]].
+on disk between runs. A service is identified by its *subtype* (a fixed id such as `Main-Service`),
+never by its display name, because the name contains the robot's name and the user can rename the
+robot; HomeKit refuses a second service with the same type and subtype. A change to a service type
+must remove the old service in code, otherwise users get duplicate tiles. See [[accessory]].
 
 **D5. Capabilities beat model numbers.** Room support and cleaning-power support are decided from
 what the robot reports (`cap.maps`, `cap.carpetBoost`, `padWetness`); model-number rules are only a
@@ -52,19 +64,28 @@ fallback for old firmware. See [[discovery]], [[cleaning-power]].
 
 **D6. Config defaults live in the schema and in the code.** `config.schema.json` is what the UI
 shows, but users also hand-write `config.json`, so every optional value read in `src/` repeats the
-schema default as a fallback. See [[config]].
+schema default as a fallback (`??`, not `||`, so that `0` and `false` stay valid choices). See
+[[config]].
 
 **D7. The mock is a first-class part of the product.** New robot behaviour is added to the mock in
 the same change, and tests drive the mock with the real client library. See [[mock-roomba]].
 
-**D8. Plain CommonJS output, Node 20/22/24, Homebridge 1.8+ and 2.x.** TypeScript compiles to
-`dist/` as CommonJS. The build copies `src/scripts/` and keeps the files executable. See
-[[delivery]].
+**D8. Plain CommonJS output, Node 20.19+/22.13+/24/26, Homebridge 1.8+ and 2.x.** TypeScript
+compiles to `dist/` as CommonJS. The build copies `src/scripts/` and keeps the files executable (the
+address lookup starts itself again for each retry). See [[delivery]].
+
+**D9. Cached accessories are never removed by the plugin.** A robot that is off or unreachable at
+startup gets no new accessory, but its cached one stays, so its HomeKit identity, room assignments
+and automations survive a bad night. The Home app typically shows it as "No Response". Users remove a robot
+for good in the Homebridge UI. See [[platform]].
 
 ## Cross-cutting invariants
 
-- A robot that cannot be reached at startup gets no accessory and a warning; it never blocks the
-  other robots.
+- A robot that cannot be reached at startup gets no new accessory and a warning, and a robot whose
+  accessory fails to build is logged and skipped. Neither stops the other robots.
 - Robot credentials, e-mail addresses and passwords must not reach the log (see [[discovery]]).
   `test/getRoombas.test.ts` checks this for the cloud login.
 - Every command to a robot is skipped when the connection is down (`context.connected` is false).
+  The flag is true from the MQTT `connect` event until `offline` or `close`; an attempt to
+  reconnect does not count as connected.
+- An optional config value that is missing behaves exactly like the schema default.
