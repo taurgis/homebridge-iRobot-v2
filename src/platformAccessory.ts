@@ -45,7 +45,7 @@ export class iRobotPlatformAccessory {
     private cipherIndex = 0;
 
     private binConfig: string[] = this.device.multiRoom && this.platform.config.ignoreMultiRoomBin ?
-        [] : this.platform.config.bin.split(':');
+        [] : (this.platform.config.bin ?? '').split(':').filter(Boolean);
 
     private roomba!: dorita980.Local;
     private active = false;
@@ -454,7 +454,7 @@ export class iRobotPlatformAccessory {
     }
 
     getHomekitActive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        const configStatus: string[] | boolean[] = this.platform.config.status.split(':');
+        const configStatus: string[] | boolean[] = (this.platform.config.status ?? 'cycle:clean').split(':');
 
         switch (configStatus[0]) {
             case true:
@@ -469,7 +469,7 @@ export class iRobotPlatformAccessory {
     }
 
     getEveInactive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        const configStatus: string[] | boolean[] = this.platform.config.eveStatus.split(':');
+        const configStatus: string[] | boolean[] = (this.platform.config.eveStatus ?? 'inverted:cycle:clean').split(':');
         switch (configStatus[0]) {
             case true:
                 return true;
@@ -591,7 +591,7 @@ export class iRobotPlatformAccessory {
      */
     async set(value: CharacteristicValue) {
         if (this.accessory.context.connected) {
-            const configOffAction: string[] = this.platform.config.offAction.split(':');
+            const configOffAction: string[] = (this.platform.config.offAction ?? 'pause:dock').split(':');
             let args;
 
             try {

@@ -1,0 +1,23 @@
+{
+  "bridge": {
+    "name": "Homebridge iRobot Test",
+    "username": "0E:12:34:56:78:9A",
+    "port": 51826,
+    "pin": "031-45-154"
+  },
+  "platforms": [
+    {
+      "platform": "iRobotPlatform",
+      "name": "iRobot",
+      "manualDiscovery": true,
+      "roombas": [
+        {
+          "name": "Mock Roomba",
+          "blid": "MOCKBLID0001",
+          "password": "mock-password",
+          "autoConfig": true
+        }
+      ]
+    }
+  ]
+}
