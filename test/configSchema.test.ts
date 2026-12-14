@@ -115,5 +115,38 @@ describe('resolveConfig', () => {
         expect(resolveConfig({ name: 'iRobot', platform: 'iRobot', accessoryType: 'lamp', lowBattery: 'low' as unknown as number }))
             .toMatchObject({ accessoryType: 'fan', lowBattery: 20 });
     });
-});
 
+    it('shows every option exactly once in the settings form layout', () => {
+        const inLayout: string[] = [];
+        const walk = (items: unknown[]) => items.forEach((item) => {
+            if (typeof item === 'string') {
+                inLayout.push(item);
+            } else {
+                walk((item as { items?: unknown[] }).items ?? []);
+            }
+        });
+
+        walk(pluginSchema.layout);
+
+        expect(inLayout.sort()).toEqual(Object.keys(pluginSchema.schema.properties).sort());
+    });
+
+    it('gives every option a title and a description without typos or Title Case sentences', () => {
+        const texts: string[] = [];
+        const walk = (node: unknown) => {
+            if (node && typeof node === 'object') {
+                for (const [key, value] of Object.entries(node)) {
+                    if ((key === 'title' || key === 'description') && typeof value === 'string') {
+                        texts.push(value);
+                    }
+                    walk(value);
+                }
+            }
+        };
+
+        walk(pluginSchema.schema);
+
+        expect(texts.filter(text => /defualt|Homekit|Roomba's\b(?! (?:bin|software|serial|mac|protocol|sku))/.test(text))).toEqual([]);
+        expect(Object.values(pluginSchema.schema.properties).every(option => (option as { description?: string }).description)).toBe(true);
+    });
+});

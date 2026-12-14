@@ -30,6 +30,12 @@ choice the form offers must pass the schema and must be understood by the code.
 - A change to an option's meaning or default is a breaking change for hand-written configs; say so
   in the pull request and the changelog.
 
+- **Form layout.** The schema has a `layout` that groups the options into *Account*, *Display*,
+  *Behavior* and *Advanced* (collapsed). Every option must appear in the layout exactly once
+  (`test/configSchema.test.ts` checks this). Titles and descriptions are short sentences in normal
+  sentence case, and "HomeKit" is spelled that way.
+- `roombas[].multiRoom` has the default `false`: it is only asked when `autoConfig` is off.
+
 ## Options (platform level)
 
 | Option | Default | Effect |

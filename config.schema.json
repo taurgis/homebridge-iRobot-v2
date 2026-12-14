@@ -9,61 +9,63 @@
     "properties": {
       "name": {
         "title": "Name",
-        "description": "For logging purposes",
+        "description": "The name used in the Homebridge log.",
         "type": "string",
         "default": "iRobot"
       },
       "email": {
-        "title": "Email",
+        "title": "iRobot email",
         "type": "string",
         "placeholder": "email@example.com",
         "format": "email",
         "condition": {
           "functionBody": "return !model.manualDiscovery"
-        }
+        },
+        "description": "The email address of your iRobot account."
       },
       "password": {
-        "title": "Password",
+        "title": "iRobot password",
         "type": "string",
         "x-schema-form": {
           "type": "password"
         },
         "condition": {
           "functionBody": "return !model.manualDiscovery"
-        }
+        },
+        "description": "The password of your iRobot account. It is only used to ask iRobot for the password of each robot at every start."
       },
       "roombas": {
-        "title": "Roomba's",
+        "title": "Robots",
         "type": "array",
-        "buttonText": "Add Roomba",
+        "buttonText": "Add robot",
         "items": {
           "type": "object",
           "properties": {
             "name": {
               "title": "Device Name",
-              "description": "Name to display in custom ui and Homekit",
+              "description": "The name shown in the Devices tab and in the Home app.",
               "type": "string",
               "placeholder": "Roomba"
             },
             "blid": {
-              "title": "Blid",
-              "description": "Your roomba's blid/username (Hint: if you enter your iRobot credentials above you can find your roomba's blid/username in the devices tab above)",
+              "title": "BLID",
+              "description": "The robot's BLID (its user name). If you log in with your iRobot account, you can read it in the Devices tab.",
               "type": "string"
             },
             "password": {
               "title": "Password",
-              "description": "Your roomba's password (Hint: if you enter your iRobot credentials above you can find your roomba's password in the devices tab above)",
+              "description": "The robot's password. If you log in with your iRobot account, you can read it in the Devices tab.",
               "type": "string"
             },
             "autoConfig": {
-              "title": "Automatic Configuration",
-              "description": "Disable this to manually enter roomba credentials (IP, model, etc)",
+              "title": "Automatic configuration",
+              "description": "Turn this off to type the address and model yourself.",
               "type": "boolean",
               "default": true
             },
             "ip": {
               "title": "IP Address",
-              "description": "Your roomba's ip address (Hint: if you enter your iRobot credentials above you can find your roomba's ip address in the devices tab above)",
+              "description": "The robot's IP address. If you log in with your iRobot account, you can read it in the Devices tab.",
               "type": "string",
               "format": "ipv4",
               "condition": {
@@ -72,19 +74,20 @@
             },
             "model": {
               "title": "Model",
-              "description": "Your roomba's model (Hint: if you enter your iRobot credentials above you can find your roomba's model in the devices tab above)",
+              "description": "The robot's model, for example i7. If you log in with your iRobot account, you can read it in the Devices tab.",
               "type": "string",
               "condition": {
                 "functionBody": "return !model.roombas[arrayIndices].autoConfig"
               }
             },
             "multiRoom": {
-              "title": "Room-By-Room Support",
-              "description": "Does your roomba support room-by-room cleaning",
+              "title": "Room-by-room cleaning",
+              "description": "Turn this on if your robot can clean room by room.",
               "type": "boolean",
               "condition": {
                 "functionBody": "return !model.roombas[arrayIndices].autoConfig"
-              }
+              },
+              "default": false
             },
             "info": {
               "title": "Additional Information",
@@ -92,30 +95,30 @@
               "properties": {
                 "sw": {
                   "title": "Software Version",
-                  "description": "Your Roomba's software version",
+                  "description": "The robot's software version.",
                   "type": "string"
                 },
                 "serialNum": {
                   "title": "Serial Number",
-                  "description": "Your Roomba's serial number",
+                  "description": "The robot's serial number.",
                   "type": "string"
                 },
                 "mac": {
-                  "title": "Mac Address",
-                  "description": "Your Roomba's mac address",
+                  "title": "MAC address",
+                  "description": "The robot's MAC address.",
                   "type": "string"
                 },
                 "ver": {
                   "title": "Protocol Version",
-                  "description": "Your Roomba's protocol version (defualt 2)",
+                  "description": "The robot's protocol version, 2 or 3 (default 2).",
                   "type": "number",
                   "default": 2,
                   "maximum": 3,
                   "minimum": 2
                 },
                 "sku": {
-                  "title": "sku",
-                  "description": "Your Roomba's sku",
+                  "title": "SKU",
+                  "description": "The robot's SKU (model code), for example i715020.",
                   "type": "string"
                 }
               },
@@ -132,69 +135,74 @@
         },
         "condition": {
           "functionBody": "return model.manualDiscovery"
-        }
+        },
+        "description": "Your robots. Only needed with manual configuration."
       },
       "manualDiscovery": {
-        "title": "Manual Configuration",
-        "description": "Select this to manually configure your roomba's instead of using an email & password",
+        "title": "Manual configuration",
+        "description": "Turn this on to enter your robots by hand instead of logging in with your iRobot email and password.",
         "type": "boolean",
         "default": false
       },
       "accessoryType": {
-        "title": "Show Roomba As",
+        "title": "Show robot as",
         "type": "string",
         "default": "fan",
         "oneOf": [
           {
             "title": "Fan (default)",
-            "enum": ["fan"]
+            "enum": [
+              "fan"
+            ]
           },
           {
             "title": "Switch (Siri \"turn on the fan\" does not start the Roomba)",
-            "enum": ["switch"]
+            "enum": [
+              "switch"
+            ]
           }
         ],
         "description": "How the Roomba appears in the Home app. A switch has no room mode control: turning on a room switch selects room-by-room cleaning. Remove the accessory from the Homebridge cache after changing this if the old tile stays."
       },
       "fanSpeed": {
-        "title": "Cleaning Power Slider",
+        "title": "Cleaning power slider",
         "type": "boolean",
         "default": true,
         "description": "Show the fan speed slider for the cleaning power: Eco, Automatic or Performance on Roombas with carpet boost, and pad wetness on a Braava. Only used when the Roomba is shown as a fan."
       },
       "lowBattery": {
-        "title": "Low Battery Warning",
+        "title": "Low battery warning",
         "type": "integer",
         "minimum": 0,
         "maximum": 100,
         "default": 20,
-        "description": "At What Percent Should Homekit Display Low Battery Warning"
+        "description": "The battery percentage below which the Home app shows a low battery warning."
       },
       "offAction": {
-        "title": "Off Action",
+        "title": "Off action",
         "type": "string",
         "default": "pause:dock",
         "oneOf": [
           {
-            "title": "Pause And Dock",
+            "title": "Pause and dock",
             "enum": [
               "pause:dock"
             ]
           },
           {
-            "title": "Stop And Dock",
+            "title": "Stop and dock",
             "enum": [
               "stop:dock"
             ]
           },
           {
-            "title": "Pause And Find",
+            "title": "Pause and find",
             "enum": [
               "pause:find"
             ]
           },
           {
-            "title": "Stop And Find",
+            "title": "Stop and find",
             "enum": [
               "stop:find"
             ]
@@ -212,10 +220,10 @@
             ]
           }
         ],
-        "description": "What To Do When You Set The Switch To Off"
+        "description": "What the robot does when you turn it off in the Home app."
       },
       "status": {
-        "title": "Homekit Active",
+        "title": "HomeKit \"active\" state",
         "type": "string",
         "default": "auto",
         "oneOf": [
@@ -226,7 +234,7 @@
             ]
           },
           {
-            "title": "Job Active",
+            "title": "Job active",
             "enum": [
               "cycle:clean"
             ]
@@ -238,28 +246,28 @@
             ]
           },
           {
-            "title": "Not Charging",
+            "title": "Not charging",
             "enum": [
               "inverted:phase:charge"
             ]
           },
           {
-            "title": "Always Off",
+            "title": "Always off",
             "enum": [
               "false"
             ]
           },
           {
-            "title": "Always On",
+            "title": "Always on",
             "enum": [
               "true"
             ]
           }
         ],
-        "description": "What To Make Homekit Display As Active"
+        "description": "When the Home app shows the robot as active. Automatic is right for most people. Other values use a small code: `phase:run` means the robot phase is \"run\" and `inverted:` flips the result."
       },
       "eveStatus": {
-        "title": "Eve Inactive",
+        "title": "Eve \"inactive\" state",
         "type": "string",
         "default": "auto",
         "oneOf": [
@@ -270,13 +278,13 @@
             ]
           },
           {
-            "title": "No Job Active",
+            "title": "No job active",
             "enum": [
               "inverted:cycle:clean"
             ]
           },
           {
-            "title": "Not Cleaning",
+            "title": "Not cleaning",
             "enum": [
               "inverted:phase:run"
             ]
@@ -306,39 +314,39 @@
             ]
           },
           {
-            "title": "Always Inactive",
+            "title": "Always inactive",
             "enum": [
               "false"
             ]
           }
         ],
-        "description": "What To Make Eve Display As Inactive"
+        "description": "When the Eve app shows the robot as inactive. Automatic is right for most people. Other values use the same small code as the option above."
       },
       "bin": {
-        "title": "Roomba Bin",
+        "title": "Bin sensors",
         "type": "string",
         "default": "filter:contact",
         "oneOf": [
           {
-            "title": "Filter, Contact, And Motion",
+            "title": "Filter, contact and motion",
             "enum": [
               "filter:contact:motion"
             ]
           },
           {
-            "title": "Filter And Contact",
+            "title": "Filter and Contact",
             "enum": [
               "filter:contact"
             ]
           },
           {
-            "title": "Filter And Motion",
+            "title": "Filter and Motion",
             "enum": [
               "filter:motion"
             ]
           },
           {
-            "title": "Contact And Motion",
+            "title": "Contact and Motion",
             "enum": [
               "contact:motion"
             ]
@@ -368,26 +376,72 @@
             ]
           }
         ],
-        "description": "What To Use To Display If The Roomba's Bin Is Full \n(Filters only show up in eve,\n Contact Sensors give you a notification when the bin is full and when you empty it,\n Motion Sensors only notify you if the bin is full.)"
+        "description": "Which sensors show that the robot's bin is full. Filter sensors only show in Eve. Contact sensors notify you when the bin is full and again when you empty it. Motion sensors only notify you when the bin is full."
       },
       "ignoreMultiRoomBin": {
-        "title": "Ignore Bin On Multi-Room Roomba's",
+        "title": "Ignore the bin on room-by-room robots",
         "type": "boolean",
-        "default": true
+        "default": true,
+        "description": "Robots that clean room by room often empty themselves, so their bin sensor is usually not useful."
       },
       "hideStuckSensor": {
-        "title": "Hide Stuck Sensor",
+        "title": "Hide the stuck sensor",
         "type": "boolean",
-        "default": false
+        "default": false,
+        "description": "Turn this on if you do not want a \"stuck\" sensor in the Home app."
       },
       "disableMultiRoom": {
-        "title": "Disable Multi-Room Support",
+        "title": "Turn off room-by-room cleaning",
         "type": "boolean",
-        "default": false
+        "default": false,
+        "description": "Turn this on to hide the room switches for every robot."
       }
     },
     "required": [
       "name"
     ]
-  }
+  },
+  "layout": [
+    {
+      "type": "fieldset",
+      "title": "Account",
+      "items": [
+        "name",
+        "email",
+        "password",
+        "manualDiscovery",
+        "roombas"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Display",
+      "items": [
+        "accessoryType",
+        "fanSpeed",
+        "bin",
+        "hideStuckSensor",
+        "lowBattery"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Behavior",
+      "items": [
+        "offAction"
+      ]
+    },
+    {
+      "type": "fieldset",
+      "title": "Advanced",
+      "expandable": true,
+      "expanded": false,
+      "items": [
+        "status",
+        "eveStatus",
+        "ignoreMultiRoomBin",
+        "disableMultiRoom"
+      ]
+    }
+  ]
 }

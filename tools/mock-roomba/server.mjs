@@ -33,7 +33,9 @@ function selfSignedCert() {
  * @param {number} [options.missionMinutes] robot minutes until a mission finishes by itself (0 = never)
  * @param {MockRobot} [options.robot]
  */
-export async function startMockRoomba({ blid = 'MOCKBLID0001', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7', missionMinutes = 0, robot } = {}) {
+export async function startMockRoomba({
+    blid = 'MOCKBLID0001', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7', missionMinutes = 0, robot,
+} = {}) {
     robot ??= new MockRobot({ blid, model, missionMinutes });
     const aedes = await Aedes.createBroker();
     const topic = `$aws/things/${blid}/shadow/update`;
@@ -96,7 +98,8 @@ export async function startMockRoomba({ blid = 'MOCKBLID0001', password = 'mock-
         udp.on('message', (msg, rinfo) => {
             if (msg.toString() === 'irobotmcs') {
                 const reply = {
-                    ver: robot.profile.rooms ? '3' : '2', hostname: `${robot.profile.rooms ? 'iRobot' : 'Roomba'}-${blid}`, robotname: robot.state.name, ip: process.env.MOCK_ROOMBA_IP ?? '127.0.0.1',
+                    ver: robot.profile.rooms ? '3' : '2',
+                    hostname: `${robot.profile.rooms ? 'iRobot' : 'Roomba'}-${blid}`, robotname: robot.state.name, ip: process.env.MOCK_ROOMBA_IP ?? '127.0.0.1',
                     mac: '00:00:00:00:00:01', sw: 'mock-1.0', sku: robot.sku, nc: 0, proto: 'mqtt', cap: robot.state.cap,
                 };
 

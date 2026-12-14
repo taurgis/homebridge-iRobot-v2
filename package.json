@@ -26,12 +26,11 @@
     "LICENSE"
   ],
   "scripts": {
-    "lint": "eslint src --max-warnings=0",
-    "lint:fix": "eslint src --max-warnings=0 --fix",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --max-warnings=0 --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "rimraf ./dist && tsc",
-    "watch": "npm run build && npm link && nodemon",
     "prepublishOnly": "npm run lint && npm run build && npm test",
     "mock": "node tools/mock-roomba/server.mjs",
     "docker:pack": "npm run build && npm pack --pack-destination docker && mv docker/homebridge-irobot-v2-*.tgz docker/homebridge-irobot-v2.tgz",
@@ -59,7 +58,6 @@
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
     "homebridge": "^2.5.1",
-    "nodemon": "^3.1.14",
     "rimraf": "^6.1.5",
     "ts-node": "^10.9.2",
     "typedoc": "^0.28.20",

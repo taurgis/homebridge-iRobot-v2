@@ -1,3 +1,8 @@
+### Unreleased (10)
+- Settings form: options are grouped into Account, Display, Behavior and Advanced (collapsed). Titles and descriptions are short sentences, typos are fixed ("defualt", "Homekit"), and `roombas[].multiRoom` defaults to `false`. No option was renamed or removed, so existing `config.json` files keep working.
+- Tooling: `npm run lint` now checks `test/`, `tools/` and `scripts/` too, with one code style (4 spaces, semicolons) and naming rules. The `watch` script and `nodemon.json` are removed; use the Docker setup (`npm run docker:up`) to try the plugin in Homebridge.
+- The `.idea/` folder is no longer in the repository.
+
 ### Unreleased (9)
 - **Breaking:** Homebridge 2.0 or newer is required (`engines.homebridge` is `^2.0.0`). The code is now type-checked against Homebridge 2.5, which has stricter types. Users on Homebridge 1.x should stay on the previous plugin version.
 - Packaging: `package.json` has a `files` allowlist (`dist`, `config.schema.json`, `homebridge-ui`, `README.md`, `CHANGELOG.md`, `LICENSE`) and `.npmignore` is gone. The package contains 114 files. Tests import `@homebridge/hap-nodejs` (the HAP library of Homebridge 2), which is a dev dependency.
