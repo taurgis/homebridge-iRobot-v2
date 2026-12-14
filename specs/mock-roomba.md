@@ -5,7 +5,7 @@ title: Mock Roomba — a simulated robot for tests and Docker
 status: active
 parent: architecture
 references: [cleaning-power, rooms, errors, delivery]
-tags: [tools/mock-roomba, docker-compose.yml, test/mockRobot.test.ts, test/mockRoomba.test.ts]
+tags: [tools/mock-roomba, docker-compose.yml, test/mockRobot.test.ts, test/mockRoomba.test.ts, scripts/e2e-docker.mjs, scripts/e2e-fleet.mjs, scripts/lib/e2e.mjs, scripts/screenshots-docker.mjs]
 ---
 
 # Mock Roomba
@@ -26,6 +26,11 @@ from the real thing, so changes can be tested and shown without hardware. Decisi
   `dock`, `find`; battery drain while cleaning, charging on the dock, automatic return to the dock
   at 15 %, a stuck state, optional mission completion (`hmPostMsn`, `evac` on a Clean Base, then
   `charge`), error codes, and map versions.
+- **Control API** (`controlPort`, `MOCK_ROOMBA_CONTROL_PORT`; off by default, on in Docker). Plain JSON over
+  HTTP so a script or `curl` can change the robot while Homebridge is connected: `GET /status`; `POST`
+  `/error`, `/stuck`, `/clear-error`, `/bin`, `/battery`, `/tank`, `/command` (as if from the iRobot app),
+  `/tick`, `/mission-minutes`, `/bump-map`, `/drop` (close the client), `/offline` (refuse connections for N
+  seconds), `/raw` (publish any text as a state message) and `/raw-state`. Each `POST` publishes the new state.
 - `models.mjs` — profiles (`i7`, `j7`, `s9`, `980`, `690`, `m6`); each reports only the fields and
   capabilities that family has. `errors.mjs` — the error table for log text.
 
@@ -46,10 +51,12 @@ from the real thing, so changes can be tested and shown without hardware. Decisi
 - `npm run mock` starts it locally; environment variables set BLID, password, clock speed, model,
   mission length and the address in discovery replies (`tools/mock-roomba/README.md`).
 - `docker-compose.yml` runs the mock next to Homebridge with the packed plugin, and optionally Home
-  Assistant ([[delivery]]).
+  Assistant ([[delivery]]). The profile `fleet` adds five more mocks (j7, s9, 980, 690, m6) with their
+  own BLID, address and control port (9001 is the default robot, 9002 to 9006 the fleet).
 - `npm test` starts it on a random port and drives it with `@karlvr/dorita980`; `test/mockRobot.test.ts`
   tests the state machine directly.
-- `npm run test:e2e` drives the plugin inside Homebridge against it ([[delivery]]).
+- `npm run test:e2e` and `npm run test:e2e:fleet` drive the plugin inside Homebridge against it
+  ([[delivery]]). `npm run screenshots` takes screenshots of the Homebridge UI (tiles and settings form).
 
 ## Limits
 

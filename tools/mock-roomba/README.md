@@ -30,13 +30,37 @@ On models with maps the robot keeps a map version (`pmaps: [{ "<pmap_id>": "<use
 
 Reported state shapes and error texts come from public MIT projects: [dorita980](https://github.com/koalazak/dorita980), [Roomba980-Python](https://github.com/NickWaterton/Roomba980-Python), [roombapy](https://github.com/pschmitt/roombapy) and the Home Assistant roomba integration. Values are invented; no recorded device dumps are copied.
 
+## Control API
+
+Set `MOCK_ROOMBA_CONTROL_PORT` (for example `8080`) to start a small web server that changes the robot while a client is connected to it. The Docker setup turns it on and publishes it on `127.0.0.1:9001` (robot 1) and `9002` to `9006` (the fleet). Bodies are JSON; every `POST` publishes the new state to the connected client.
+
+| Route | Body | What it does |
+| --- | --- | --- |
+| `GET /status` | | The model and the full state |
+| `POST /error` | `{ "code": 32, "phase": "pause" }` | Report an error code; `phase` is `stuck` (default) or `pause` |
+| `POST /stuck` | `{ "code": 1 }` | The robot gets stuck |
+| `POST /clear-error` | | Clear the error |
+| `POST /bin` | `{ "full": true }` | Bin full or empty |
+| `POST /battery` | `{ "pct": 8 }` | Battery level |
+| `POST /tank` | `{ "pct": 0 }` | Braava tank level |
+| `POST /command` | a `cmd` message, for example `{ "command": "start" }` | Act like the iRobot app: start, dock, a room mission with `pmap_id`, `user_pmapv_id` and `regions` |
+| `POST /tick` | `{ "minutes": 5 }` | Advance robot time by hand |
+| `POST /mission-minutes` | `{ "minutes": 3 }` | Let missions finish by themselves after this long |
+| `POST /bump-map` | | New map version, so a room mission with the old one gets error 32 |
+| `POST /drop` | | Close the client's connection; it may reconnect at once |
+| `POST /offline` | `{ "seconds": 30 }` | Close the connection and refuse new ones for this long |
+| `POST /raw` | `{ "payload": "not json" }` | Publish any text as a state message |
+| `POST /raw-state` | `{ "state": { "batPct": null } }` | Publish this as the `reported` state, with nothing else filled in |
+
+`MOCK_ROOMBA_NAME` sets the robot name.
+
 ## Run locally
 
 ```sh
 npm run mock          # needs openssl on the PATH (used to create a throwaway TLS certificate)
 ```
 
-Environment variables: `MOCK_ROOMBA_BLID` (default `MOCKBLID0001`), `MOCK_ROOMBA_PASSWORD` (default `mock-password`), `MOCK_ROOMBA_TICK_MS` (real milliseconds per simulated minute, default 1000, `0` freezes the clock) and `MOCK_ROOMBA_IP` (address reported in discovery replies, default `127.0.0.1`).
+Environment variables: `MOCK_ROOMBA_BLID` (default `MOCKBLID0001`), `MOCK_ROOMBA_CONTROL_PORT` (off by default), `MOCK_ROOMBA_PASSWORD` (default `mock-password`), `MOCK_ROOMBA_TICK_MS` (real milliseconds per simulated minute, default 1000, `0` freezes the clock) and `MOCK_ROOMBA_IP` (address reported in discovery replies, default `127.0.0.1`).
 
 Then use a Homebridge config like `docker/homebridge/config.json` with `manualDiscovery: true`.
 

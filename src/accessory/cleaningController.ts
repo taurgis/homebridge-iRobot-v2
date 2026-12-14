@@ -21,6 +21,7 @@ export class CleaningController {
     isRoomMode = false;
 
     private isStarting = false;
+    private secondActionTimer: NodeJS.Timeout | undefined;
 
     /**
      * @param connection - The robot connection
@@ -43,6 +44,10 @@ export class CleaningController {
             return;
         }
 
+        // The second command of an earlier "off" (usually `dock`) must not run over this new command: turning the robot
+        // on again within the delay would otherwise send it back to the dock.
+        this.cancelSecondAction();
+
         try {
             if (turnOn) {
                 this.scheduleStart();
@@ -54,6 +59,12 @@ export class CleaningController {
             this.log.error(String(err));
             this.isStarting = false;
         }
+    }
+
+    /** Forget the second command of the last "off", if it has not run yet. */
+    private cancelSecondAction(): void {
+        clearTimeout(this.secondActionTimer);
+        this.secondActionTimer = undefined;
     }
 
     private scheduleStart(): void {
@@ -75,7 +86,10 @@ export class CleaningController {
         this.log.info('stopping the clean cycle');
 
         if (second) {
-            setTimeout(() => void this.runSecondAction(second), SECOND_OFF_ACTION_DELAY_MS);
+            this.secondActionTimer = setTimeout(() => {
+                this.secondActionTimer = undefined;
+                void this.runSecondAction(second);
+            }, SECOND_OFF_ACTION_DELAY_MS);
         }
         this.isStarting = false;
     }

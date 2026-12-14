@@ -30,6 +30,7 @@ choice the form offers must pass the schema and must be understood by the code.
 - A change to an option's meaning or default is a breaking change for hand-written configs; say so
   in the pull request and the changelog.
 
+- **Robots list layout.** The settings form needs an explicit layout for one entry of the `roombas` list (one `array` item holding every robot field, `roombas[].name` and so on). With only the plain key `"roombas"` in the layout, the Homebridge form shows the list empty: no entries and no *Add robot* button. `test/configSchema.test.ts` checks that every robot field is in the entry layout.
 - **Form layout.** The schema has a `layout` that groups the options into *Account*, *Display*,
   *Behavior* and *Advanced* (collapsed). Every option must appear in the layout exactly once
   (`test/configSchema.test.ts` checks this). Titles and descriptions are short sentences in normal

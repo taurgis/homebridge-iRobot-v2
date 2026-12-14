@@ -410,7 +410,37 @@
         "email",
         "password",
         "manualDiscovery",
-        "roombas"
+        {
+          "key": "roombas",
+          "type": "array",
+          "items": [
+            {
+              "type": "div",
+              "items": [
+                "roombas[].name",
+                "roombas[].blid",
+                "roombas[].password",
+                "roombas[].autoConfig",
+                "roombas[].ip",
+                "roombas[].model",
+                "roombas[].multiRoom",
+                {
+                  "type": "fieldset",
+                  "title": "Additional information",
+                  "expandable": true,
+                  "expanded": false,
+                  "items": [
+                    "roombas[].info.sw",
+                    "roombas[].info.serialNum",
+                    "roombas[].info.mac",
+                    "roombas[].info.ver",
+                    "roombas[].info.sku"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {

@@ -121,6 +121,9 @@ describe('resolveConfig', () => {
         const walk = (items: unknown[]) => items.forEach((item) => {
             if (typeof item === 'string') {
                 inLayout.push(item);
+            } else if ((item as { key?: string }).key) {
+                // A list (such as the robots) has its own layout for one entry, checked in the next test.
+                inLayout.push((item as { key: string }).key);
             } else {
                 walk((item as { items?: unknown[] }).items ?? []);
             }
@@ -129,6 +132,31 @@ describe('resolveConfig', () => {
         walk(pluginSchema.layout);
 
         expect(inLayout.sort()).toEqual(Object.keys(pluginSchema.schema.properties).sort());
+    });
+
+    // Without an explicit layout for one list entry, the Homebridge settings form shows the "Robots" list empty:
+    // no entries and no "Add robot" button, so robots cannot be added or seen. The entry layout must be one template
+    // that holds every field of a robot, at any depth.
+    it('has one layout template for an entry of the robots list, with every robot field in it', () => {
+        const list = pluginSchema.layout[0].items.find((item: { key?: string }) => item?.key === 'roombas');
+
+        expect(list).toMatchObject({ key: 'roombas', type: 'array' });
+        expect(list.items).toHaveLength(1);
+
+        const inEntry: string[] = [];
+        const walk = (items: unknown[]) => items.forEach((item) => {
+            if (typeof item === 'string') {
+                inEntry.push(item.replace('roombas[].', ''));
+            } else {
+                walk((item as { items?: unknown[] }).items ?? []);
+            }
+        });
+        const fields = (properties: Record<string, { properties?: Record<string, unknown> }>, prefix = ''): string[] =>
+            Object.entries(properties).flatMap(([key, value]) => value.properties ? fields(value.properties as never, `${prefix}${key}.`) : [`${prefix}${key}`]);
+
+        walk(list.items);
+
+        expect(inEntry.sort()).toEqual(fields(pluginSchema.schema.properties.roombas.items.properties).sort());
     });
 
     it('gives every option a title and a description without typos or Title Case sentences', () => {

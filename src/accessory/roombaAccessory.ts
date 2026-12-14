@@ -73,7 +73,9 @@ export class RoombaAccessory {
         this.mainService = this.getMainService();
         this.mainService.setPrimaryService(true);
         this.removeCachedSlider();
-        this.powerSlider = new CleaningPowerSlider(this.mainService, platform.Characteristic, this.connection, this.log, CleaningPowerSlider.isWanted(platform.config));
+        this.powerSlider = new CleaningPowerSlider(
+            this.mainService, platform.Characteristic, this.connection, this.log, CleaningPowerSlider.isWanted(platform.config), () => this.requireConnection(),
+        );
 
         if (this.robot.multiRoom && this.accessory.context.maps !== undefined) {
             this.roomSwitches.update();
@@ -177,7 +179,11 @@ export class RoombaAccessory {
         const state = () => this.homeKitState;
 
         this.mainService.getCharacteristic(this.onCharacteristic)
-            .onSet(value => this.cleaning.setActive(value === this.platform.Characteristic.Active.ACTIVE || value === true))
+            .onSet(value => {
+                this.requireConnection();
+
+                return this.cleaning.setActive(value === this.platform.Characteristic.Active.ACTIVE || value === true);
+            })
             .onGet(() => this.readWhenConnected(() => this.isSwitch ? state().isCleaning : this.hap.active(state().isCleaning)));
 
         if (!this.isSwitch) {
@@ -216,11 +222,21 @@ export class RoombaAccessory {
      * Reads are cheap on purpose: HomeKit asks very often, so no network call happens here.
      */
     private readWhenConnected<T extends CharacteristicValue>(value: () => T): T {
+        this.requireConnection();
+
+        return value();
+    }
+
+    /**
+     * Throw HomeKit's "no response" error while the robot is not connected.
+     *
+     * Without this, a write would be accepted and then dropped: the tile in the Home app would turn on and stay on
+     * although the robot never got the command.
+     */
+    private requireConnection(): void {
         if (!this.connection.isConnected) {
             throw new this.platform.api.hap.HapStatusError(this.platform.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
         }
-
-        return value();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -242,7 +258,7 @@ export class RoombaAccessory {
 
         this.lastMissionStatus = state.cleanMissionStatus;
         this.lastCommand = lastCommand;
-        this.homeKitState = toHomeKitState(state, this.platform.config, this.homeKitState.isBinFull);
+        this.homeKitState = toHomeKitState(state, this.platform.config, this.homeKitState.isBinFull, this.homeKitState.battery.level);
         this.pushToHomeKit();
     }
 

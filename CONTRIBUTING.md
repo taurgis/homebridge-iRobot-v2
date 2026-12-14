@@ -37,9 +37,34 @@ This runs a real Homebridge 2 container with your build of the plugin, next to a
 
 ```sh
 npm run docker:up     # builds the plugin, packs it, starts mock robot + Homebridge
-npm run test:e2e      # switches the robot on and off through Homebridge and checks the result
+npm run test:e2e      # one robot: start/stop, errors, battery, broken messages, dropped connection (about 4 minutes)
 npm run docker:down   # stops everything and deletes the test data
 ```
+
+To try every robot model at once and look for problems between robots, start the *fleet*: six mock robots (i7, j7, s9, 980, 690 and the Braava m6) in one Homebridge.
+
+```sh
+npm run docker:up:fleet     # like docker:up, plus five more mock robots
+npm run test:e2e:fleet      # all six at once, rooms, a map change, one robot that goes away
+npm run screenshots         # screenshots of the Homebridge UI in screenshots/ (needs Playwright, see below)
+```
+
+#### Break the robot yourself
+
+Every mock robot has a *control API*: a small web server that changes the robot while Homebridge is connected to it. Robot 1 listens on port 9001, the fleet on 9002 to 9006 (only reachable from your own computer).
+
+```sh
+curl -X POST localhost:9001/stuck   -d '{"code": 1}'          # the robot gets stuck, with an error code
+curl -X POST localhost:9001/clear-error
+curl -X POST localhost:9001/battery -d '{"pct": 8}'           # low battery
+curl -X POST localhost:9001/bin     -d '{"full": true}'       # full bin
+curl -X POST localhost:9001/drop                              # close the connection (a Wi-Fi hiccup)
+curl -X POST localhost:9001/offline -d '{"seconds": 60}'      # refuse connections for a minute
+curl -X POST localhost:9001/raw     -d '{"payload": "not json"}'   # send a broken state message
+curl localhost:9001/status                                    # the robot state
+```
+
+The full list of routes is in [`tools/mock-roomba/README.md`](tools/mock-roomba/README.md). Add a scenario for a bug you fix to `scripts/e2e-docker.mjs`.
 
 While the stack runs:
 

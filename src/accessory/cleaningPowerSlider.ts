@@ -28,6 +28,7 @@ export class CleaningPowerSlider {
         private readonly connection: RobotConnection,
         private readonly log: RobotLog,
         private readonly enabled: boolean,
+        private readonly requireConnection: () => void,
     ) {}
 
     /** Convenience for the accessory: is the slider wanted with these settings? */
@@ -50,7 +51,11 @@ export class CleaningPowerSlider {
             this.kind = kind;
             this.service.getCharacteristic(this.Characteristic.RotationSpeed)
                 .setProps({ minValue: 0, maxValue: 100, minStep: 1 })
-                .onGet(() => this.speed)
+                .onGet(() => {
+                    this.requireConnection();
+
+                    return this.speed;
+                })
                 .onSet(value => this.handleSet(value));
             this.log.info(kind === 'wetness' ? 'has pad wetness control' : 'has carpet boost control', '(fan speed in the Home app)');
         }
@@ -61,9 +66,11 @@ export class CleaningPowerSlider {
     private async handleSet(value: CharacteristicValue): Promise<void> {
         const speed = value as number;
 
-        if (!this.connection.isConnected || speed === 0) {
+        if (speed === 0) {
             return;
         }
+        // Tell HomeKit when the robot cannot be reached, so the Home app shows "No Response" and the slider jumps back.
+        this.requireConnection();
 
         try {
             const robot = this.connection.commands;
@@ -88,6 +95,7 @@ export class CleaningPowerSlider {
             this.speed = speed <= 33 ? 33 : speed <= 66 ? 66 : 100;
         } catch (err) {
             this.log.error('could not change the cleaning power:', String(err));
+            throw err;
         }
     }
 }

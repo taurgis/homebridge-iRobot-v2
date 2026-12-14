@@ -26,8 +26,12 @@ So a room switch appears only after that room has been cleaned once from the iRo
 
 ## Room switches
 
-- One `Switch` per region, named `Map <index> Room <region_id> <type>`, subtype
-  `<index>:<region_id>:<type>`.
+- One `Switch` per region, named `<robot name> Room <region_id>` (`Zone` for type `zid`; with more
+  than one saved map `<robot name> Map <n> Room <region_id>`, `n` from 1), subtype
+  `<index>:<region_id>:<type>`. The robot name comes first because the Homebridge UI lists every service
+  on its own tile, and the rooms of two robots would otherwise look the same (`roomSwitchName`). The
+  local connection gives no room names. Entries without a `region_id` or `type` are not rooms and are
+  left out when a mission is merged, so no switch is called "undefined".
 - Selection is kept by `setRoomActive` (`src/rooms.ts`): switching a room on or off changes only that
   room. Turning one on selects its map as the active map, adds the region to `activeRooms` and switches the
   main service to room-by-room mode ([[accessory]]). Turning the last one off switches back to

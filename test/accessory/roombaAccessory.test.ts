@@ -156,6 +156,19 @@ describe('turning off', () => {
         expect(h.client.dock).toHaveBeenCalledOnce();
     });
 
+    it('does not send the dock of an earlier "off" over a start that came within the 5 seconds', async () => {
+        const h = createHarness();
+
+        h.connect();
+        await h.write(Service.Fanv2, Active, 0);
+        await vi.advanceTimersByTimeAsync(2000);
+        await h.write(Service.Fanv2, Active, 1);
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(h.client.clean).toHaveBeenCalledOnce();
+        expect(h.client.dock).not.toHaveBeenCalled();
+    });
+
     it('sends no second command for an offAction that ends in none', async () => {
         const h = createHarness({ offAction: 'stop:none' });
 
@@ -168,11 +181,12 @@ describe('turning off', () => {
         expect(h.client.find).not.toHaveBeenCalled();
     });
 
-    it('sends nothing while the robot is disconnected', async () => {
+    // Accepting the write would turn the tile on in the Home app while the robot never got the command.
+    it('sends nothing while the robot is disconnected, and answers HomeKit with "no response"', async () => {
         const h = createHarness();
 
-        await h.write(Service.Fanv2, Active, 0);
-        await h.write(Service.Fanv2, Active, 1);
+        await expect(h.write(Service.Fanv2, Active, 0)).rejects.toBe(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+        await expect(h.write(Service.Fanv2, Active, 1)).rejects.toBe(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
         await vi.runAllTimersAsync();
 
         expect(h.client.pause).not.toHaveBeenCalled();

@@ -133,7 +133,7 @@ You can develop the plugin without owning a robot. The repository has a *mock Ro
 - Start with [`CONTRIBUTING.md`](CONTRIBUTING.md). It explains the setup step by step. AI coding agents should read [`AGENTS.md`](AGENTS.md) first.
 - Checks (CI runs all of them on Node 20, 22, 24 and 26): `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 - Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See [`tools/mock-roomba/README.md`](tools/mock-roomba/README.md).
-- Test the whole stack: `npm run docker:up`, then `npm run test:e2e` (switches the mock robot on and off through a real Homebridge container), then `npm run docker:down`. Needs Docker.
+- Test the whole stack: `npm run docker:up`, then `npm run test:e2e` (a real Homebridge container and a mock robot: start and stop, errors, dropped connection, broken messages), then `npm run docker:down`. `npm run docker:up:fleet` and `npm run test:e2e:fleet` do the same with six robots, one per model. Needs Docker.
 - The pieces: `src/discovery/` finds robots (cloud login, network lookup) and decides what they can do, `src/accessory/` turns robot state into HomeKit services (start with `roombaAccessory.ts`), `src/errors.ts` holds the error table.
 - Specs: the folder [`specs/`](specs/) holds short Markdown files that explain what each part of the plugin is meant to do and why (the ThinkRail method). Read [`goal-and-requirements.md`](goal-and-requirements.md) and [`architecture.md`](architecture.md) first.
 

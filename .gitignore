@@ -126,3 +126,6 @@ docker/*.tgz
 
 # JetBrains IDE settings
 .idea/
+
+# Screenshots made by npm run screenshots
+screenshots

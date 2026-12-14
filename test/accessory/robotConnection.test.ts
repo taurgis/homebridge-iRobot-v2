@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@karlvr/dorita980', async () => (await import('../helpers/mockDorita')).moduleMock);
 
-import { RECONNECT_BACKOFF_MS, RobotConnection } from '../../src/accessory/robotConnection';
+import { RECONNECT_BACKOFF_STEPS_MS, RobotConnection } from '../../src/accessory/robotConnection';
 import { created, resetCreated } from '../helpers/mockDorita';
 import { defaultRobot, fakeLog } from '../helpers/accessoryHarness';
 
@@ -98,10 +98,38 @@ describe('RobotConnection', () => {
         expect(first.end).toHaveBeenCalledOnce();
         expect(created.clients).toHaveLength(1);
 
-        vi.advanceTimersByTime(RECONNECT_BACKOFF_MS - 1);
+        vi.advanceTimersByTime(RECONNECT_BACKOFF_STEPS_MS[0] - 1);
         expect(created.clients).toHaveLength(1);
         vi.advanceTimersByTime(1);
         expect(created.clients).toHaveLength(2);
+    });
+
+    it('waits longer after every storm in a row and starts over once a connection works', () => {
+        const { connection: robot } = connection();
+        const storm = (client: FakeClient) => {
+            for (let i = 0; i < 6; i++) {
+                client.emit('reconnect');
+            }
+        };
+
+        robot.connect();
+        let clientCount = 1;
+
+        // Each storm waits for the next step, and the last step repeats.
+        for (const wait of [...RECONNECT_BACKOFF_STEPS_MS, RECONNECT_BACKOFF_STEPS_MS[3]]) {
+            storm(created.clients[clientCount - 1]);
+            vi.advanceTimersByTime(wait - 1);
+            expect(created.clients).toHaveLength(clientCount);
+            vi.advanceTimersByTime(1);
+            clientCount += 1;
+            expect(created.clients).toHaveLength(clientCount);
+        }
+
+        // A working connection resets the steps: the next storm waits for the first step again.
+        created.clients[clientCount - 1].emit('connect');
+        storm(created.clients[clientCount - 1]);
+        vi.advanceTimersByTime(RECONNECT_BACKOFF_STEPS_MS[0]);
+        expect(created.clients).toHaveLength(clientCount + 1);
     });
 
     it('does not count reconnects that are spread out', () => {
@@ -124,7 +152,7 @@ describe('RobotConnection', () => {
             created.clients[0].emit('reconnect');
         }
         robot.disconnect();
-        vi.advanceTimersByTime(RECONNECT_BACKOFF_MS * 2);
+        vi.advanceTimersByTime(RECONNECT_BACKOFF_STEPS_MS[3] * 2);
 
         expect(created.clients).toHaveLength(1);
 
