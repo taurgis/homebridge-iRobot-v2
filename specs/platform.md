@@ -28,7 +28,7 @@ platform alias and the plugin name (`homebridge-irobot-v2`); both must match `pa
   warning ("No email or password provided") and the plugin stops without creating anything.
 - **Identity.** An accessory's UUID is `uuid.generate(blid)`. A cached accessory with the same UUID
   is reused, otherwise a new one is created and registered with Homebridge.
-- **Fresh robot details.** `accessory.context.device` holds the robot as discovered in this run
+- **Fresh robot details.** `accessory.context.robot` holds the robot as discovered in this run
   (name, blid, address, model, room support, and `info.mac`, `sw`, `ver`, `sku`, `serialNum`), made by
   `toCachedRobot`. The custom UI reads it ([[custom-ui]]), so it is written for new
   accessories and refreshed for restored ones, which are then saved with `updatePlatformAccessories`.

@@ -72,7 +72,7 @@ describe('platform', () => {
         const [, , [accessory]] = api.registerPlatformAccessories.mock.calls[0];
 
         expect(accessory.UUID).toBe('uuid-B1');
-        expect(accessory.context.device.name).toBe('Kitchen');
+        expect(accessory.context.robot.name).toBe('Kitchen');
     });
 
     it('does not save the robot password in the accessory cache', async () => {
@@ -84,8 +84,8 @@ describe('platform', () => {
         const [, , [accessory]] = api.registerPlatformAccessories.mock.calls[0];
 
         expect(JSON.stringify(accessory.context)).not.toContain('pw');
-        expect(accessory.context.device.ip).toBe('10.0.0.1');
-        expect(accessory.context.device.info.sw).toBe('1');
+        expect(accessory.context.robot.ip).toBe('10.0.0.1');
+        expect(accessory.context.robot.info.sw).toBe('1');
     });
 
     it('restores a cached accessory with the same uuid and refreshes its robot details', async () => {
@@ -97,7 +97,8 @@ describe('platform', () => {
         await platform.discoverDevices();
 
         expect(api.registerPlatformAccessories).not.toHaveBeenCalled();
-        expect(cached.context.device).toMatchObject({ ip: '10.0.0.1' });
+        expect(cached.context.robot).toMatchObject({ ip: '10.0.0.1' });
+        expect(cached.context).not.toHaveProperty('device'); // the old name is removed
         expect(api.updatePlatformAccessories).toHaveBeenCalledWith([cached]);
     });
 

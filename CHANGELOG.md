@@ -1,3 +1,7 @@
+### Unreleased (8)
+- **Breaking (internal):** the robot details in the accessory cache moved from `context.device` to `context.robot`. The plugin renames it at the first start; the settings page reads both names.
+- The settings page no longer has a backend (`homebridge-ui/server.js`) and the dependency `@homebridge/plugin-ui-utils` is removed. The page uses `homebridge.getCachedAccessories()` from the Homebridge UI.
+
 ### Unreleased (7)
 - **Breaking (internal):** discovery runs inside the plugin process. The cloud login uses the built-in `fetch` and the address lookup uses a UDP socket (`src/discovery/`). The two helper scripts in `src/scripts/` are gone, together with the build step that made them executable. The old address script restarted itself, which did not work on Windows; discovery now works on every platform that runs Homebridge.
 - Login errors are typed (`CloudLoginError`) and show a safe message. The iRobot password is sent in the request body, never in a URL or process argument.

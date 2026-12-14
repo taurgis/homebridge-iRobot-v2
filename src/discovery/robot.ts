@@ -40,7 +40,7 @@ export interface Robot {
     info: RobotInfo;
 }
 
-/** What the plugin keeps of a robot in `accessory.context.device` (Homebridge saves it to disk). It has no password. */
+/** What the plugin keeps of a robot in `accessory.context.robot` (Homebridge saves it to disk). It has no password. */
 export type CachedRobot = Omit<Robot, 'password' | 'info'> & { info: Pick<RobotInfo, 'mac' | 'sw' | 'ver' | 'sku' | 'serialNum'> };
 
 /**

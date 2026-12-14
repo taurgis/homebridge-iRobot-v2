@@ -82,7 +82,9 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
             this.log.info('Restoring existing accessory from cache:', cached.displayName);
 
             // The custom UI reads the address and model from here, and the address can change between runs.
-            cached.context.device = toCachedRobot(robot);
+            cached.context.robot = toCachedRobot(robot);
+            // Versions before this one saved the robot as `context.device`.
+            delete cached.context.device;
 
             new RoombaAccessory(this, cached, robot);
 
@@ -92,7 +94,7 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
 
             const accessory = new this.api.platformAccessory<RoombaContext>(robot.name, uuid);
 
-            accessory.context.device = toCachedRobot(robot);
+            accessory.context.robot = toCachedRobot(robot);
 
             new RoombaAccessory(this, accessory, robot);
 

@@ -161,10 +161,7 @@
         document.getElementById('menuSettings').classList.add('btn-primary')
         document.getElementById('pageSupport').style.display = 'none'
         document.getElementById('pageDevices').style.display = 'block'
-        const cachedAccessories =
-          typeof homebridge.getCachedAccessories === 'function'
-            ? await homebridge.getCachedAccessories()
-            : await homebridge.request('/getCachedAccessories')
+        const cachedAccessories = await homebridge.getCachedAccessories()
         if (cachedAccessories.length > 0) {
           cachedAccessories.sort((a, b) => {
             return a.displayName.toLowerCase() > b.displayName.toLowerCase()
@@ -186,13 +183,15 @@
           homebridge.showSpinner()
           const thisAcc = cachedAccessories.find(x => x.UUID === UUID)
           const context = thisAcc.context
+          // `robot` is the current name; old caches (before the plugin started again) still have `device`.
+          const robot = context.robot || context.device || {}
           document.getElementById('displayName').textContent = thisAcc.displayName || 'N/A'
-          document.getElementById('blid').textContent = context.device.blid || 'N/A'
-          document.getElementById('model').textContent = context.device.model || 'N/A'
-          document.getElementById('ip_address').textContent = context.device.ip || 'N/A'
-          document.getElementById('mac_address').textContent = (context.device.info && context.device.info.mac) || 'N/A'
-          document.getElementById('sw').textContent = (context.device.info && context.device.info.sw) || 'N/A'
-          document.getElementById('room_by_room').textContent = String(context.device.multiRoom || false)
+          document.getElementById('blid').textContent = robot.blid || 'N/A'
+          document.getElementById('model').textContent = robot.model || 'N/A'
+          document.getElementById('ip_address').textContent = robot.ip || 'N/A'
+          document.getElementById('mac_address').textContent = (robot.info && robot.info.mac) || 'N/A'
+          document.getElementById('sw').textContent = (robot.info && robot.info.sw) || 'N/A'
+          document.getElementById('room_by_room').textContent = String(robot.multiRoom || false)
           document.getElementById('mapCount').style.display = 'none'
           document.getElementById('regionCount').style.display = 'none'
           if (context.maps !== undefined) {

@@ -10,7 +10,9 @@ import type { SavedMap } from './robotState';
  */
 export type RoombaContext = {
     /** The robot as found in the last run, for the settings page. */
-    device: CachedRobot;
+    robot: CachedRobot;
+    /** Old name of `robot`. Removed on the first start of this version; only the settings page still reads it for old caches. */
+    device?: never;
     /** Maps learned from missions started in the iRobot app. See `specs/rooms.md`. */
     maps?: SavedMap[];
     /** Index in `maps` of the map the selected rooms belong to. */
