@@ -32,6 +32,13 @@ package version; a version with a `-` suffix (for example `3.2.5-alpha.6`) is pu
 under the `alpha` tag, any other under `latest`. The workflow also prepends the release notes to
 `CHANGELOG.md`.
 
+To release (the steps a maintainer or an agent follows):
+
+1. Collect the notes in `CHANGELOG.md` under a heading `### <version>` (for example `### 4.0.0`), in plain language: breaking changes first. Set `version` in `package.json` and `package-lock.json` to the same number (`npm version <version> --no-git-tag-version`). Semver: a breaking change means a new major number.
+2. Open a pull request from `develop` to `master`, merge it once CI is green.
+3. Publish a GitHub release on `master` whose tag and name are the version, with the same notes as its text. Publishing the release is the irreversible step: it starts `publish.yml`, which uses the repository's npm token and puts the version on npm. If `CHANGELOG.md` already has the heading, the workflow does not add the notes a second time.
+4. Check `npm view homebridge-irobot-v2 dist-tags` afterwards: a plain version must be `latest`, a `-alpha.N` version must be `alpha`.
+
 ## Packaging
 
 The npm package ships only what the `files` list in `package.json` names: `dist/`,

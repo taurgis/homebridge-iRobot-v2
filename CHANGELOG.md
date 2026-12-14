@@ -1,93 +1,39 @@
-### Unreleased (15)
-- **Breaking:** Node.js 20 is no longer supported (it reached its end of life in April 2026). The plugin needs Node.js 22.13, 24 or 26, the lines the Homebridge team supports. CI tests exactly these.
-- **Verified by Homebridge:** checked the plugin against the current requirements and fixed the gaps: the `supports-hap` keyword is added, the settings form and the custom UI no longer load a picture from another site (the logo is part of the package), and `test/verifiedByHomebridge.test.ts` keeps the automatable requirements true.
-- Tests: the end-to-end suites also run against the Homebridge `beta` image (an early warning, it does not block a pull request) and fail when Homebridge logs "illegal value" or "deprecated" about the plugin. The plugin passed on Homebridge 2.5.1 and 2.6.0-beta.22.
+### 4.0.0
 
-### Unreleased (14)
-- Mock Roomba: it now acts like a real robot when two clients want its one connection: the client that is connected stays and the newcomer is cut off (before, the newest client won). `POST /app-session` and `POST /app-session-end` play the iRobot app holding the connection. New environment variable `MOCK_ROOMBA_SLOT` (`first` or `newest`).
-- Mock iRobot cloud (`tools/mock-roomba/cloud.mjs`): a fake Gigya login and iRobot robot list, started with `MOCK_CLOUD_PORT`. It can answer well or badly (wrong or locked account, a service that is down, slow, or answering nonsense, an empty account). The control routes are `POST /cloud` and `GET /cloud-status`.
-- Tests: new end-to-end suite `npm run test:e2e:cloud`, and two new scenarios in `test:e2e:faults` for the iRobot app taking the connection. In Docker the plugin's real login code runs against the mock cloud: the three iRobot host names lead to the mock and its certificate is trusted. These checks found no plugin bug; the mock was the part that was wrong.
+This is a big release: a cleaner code base, many fixes found by new end-to-end tests, and a few breaking changes. Read **Breaking changes** before you update.
 
-### Unreleased (13)
-- **Fixed:** a setting of the wrong kind in a hand-written `config.json` (for example `"status": 42` or `"fanSpeed": "yes"`) made every state update fail silently, so HomeKit never changed. Such values now fall back to the default.
-- **Fixed:** the same `blid` twice in `roombas` created two connections that kept taking the robot from each other. Only the first entry is used; the second is logged as an error.
-- **Fixed:** bin sensors, the stuck sensor and room switches stayed in the Home app after you turned them off (`bin`, `ignoreMultiRoomBin`, `hideStuckSensor`, `disableMultiRoom`). They are removed at the next start.
-- Tests: new end-to-end suites `npm run test:e2e:faults` (network loss, a silent connection, broken and odd messages, missions that end by themselves, low battery, a Homebridge restart) and `npm run test:e2e:config` (wrong password, missing fields, wrong address, every option, wrong value types), with a scenario runner that reports every failure. `npm run test:e2e:all` runs all four. The scenarios are listed in `specs/e2e-scenarios.md`.
-- Mock Roomba: `POST /freeze` (a connection that goes silent without closing); the `/raw` routes no longer get a normal state message after them.
+**Breaking changes**
+- Node.js 20 is no longer supported (end of life since April 2026). You need Node.js 22.13, 24 or 26, the lines the Homebridge team supports.
+- Homebridge 2.0 or newer is required. On Homebridge 1.x, stay on the previous plugin version.
+- `status` and `eveStatus` default to `auto`: the Roomba shows as on while any cleaning cycle (`clean`, `quick`, `spot`) runs. Before, only `clean` counted, so 600 and 900 series never showed as on.
+- The robot password is no longer saved in Homebridge's accessory cache. The old value is removed from disk the next time the plugin starts. The Devices tab of the settings page no longer shows the password or an online/offline state.
+- Service names are shorter and some changed: `<robot> Battery`, `<robot> Bin Filter`, `<robot> Bin Contact`, `<robot> Bin Motion`, and room switches are `<robot name> Room <id>` (`Zone` for zones, `Map <n>` when there is more than one map). Existing services are renamed at the next start, so automations that use them by name may need a look.
+- Internal: robot details in the accessory cache moved from `context.device` to `context.robot` (renamed automatically), and discovery runs inside the plugin process, so the helper scripts are gone.
 
-### Unreleased (12)
-- **Fixed:** the bin filter tile showed an empty "%" in the Homebridge UI. It now reports a filter life of 100 % (room in the bin) or 0 % (bin full).
-- **Fixed:** with manual configuration, a robot removed from `roombas` stayed in the Homebridge cache and in the Home app as a dead tile. It is now removed at the next start. A robot that is still configured but offline is kept. With a cloud login nothing is removed, because a failed login must never wipe your HomeKit setup.
-- **Changed:** shorter service names so they truncate less: `<robot> Battery`, `<robot> Bin Filter`, `<robot> Bin Contact`, `<robot> Bin Motion` (no "'s", no "Sensor"). Existing services are renamed at the next start.
-- Mock Roomba: the control API no longer returns the raw error text (a CodeQL finding); it logs it instead.
-- Tooling: the spec graph check skips the generated `docs/` folder (Typedoc copies the specs there, which made every id look duplicated).
+**New**
+- A cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1 to 3) on a Braava. The option `fanSpeed` (default `true`) hides it.
+- `accessoryType` (`fan` or `switch`), so "turn on the fan" in Siri no longer starts the Roomba (#44).
+- Newer models work without a code change: room support is read from the robot's own capabilities.
+- Robot errors are logged once, with the iRobot app text.
+- The settings form is grouped into Account, Display, Behavior and Advanced, with short descriptions. No option was renamed or removed.
+- The plugin keeps meeting the requirements of *Verified by Homebridge*: the `supports-hap` keyword is added and the settings page no longer loads a picture from another site.
 
-### Unreleased (11)
-- **Fixed:** the *Robots* list in the plugin settings was empty since the form layout change (no entries, no *Add robot* button), so robots could not be added or edited in the Homebridge UI. The layout now describes one robot explicitly.
-- **Fixed:** a command to a robot that is not connected is refused (the Home app shows "No Response") instead of being accepted and dropped, which left the tile on although the robot never started. This also covers the cleaning power slider.
-- **Fixed:** turning the robot on again within 5 seconds of turning it off no longer sends it back to the dock.
-- **Fixed:** after a reconnect storm (for example a router restart) the plugin waited a flat 5 minutes. It now waits 30 seconds, then 1, 2 and 5 minutes, and starts over once a connection works.
-- **Fixed:** a battery level that is missing, not a number or outside 0 to 100 no longer reaches HomeKit (it caused warnings in the Homebridge log); the last known level stays.
-- **Changed:** room switches are called `<robot name> Room <id>` (`Zone` for zones, `Map <n>` when there is more than one map) instead of `Map 0 Room 1 rid`, and entries that are not rooms no longer become switches called "undefined". Existing switches are renamed at the next start.
-- Mock Roomba: a control API (errors, stuck, battery, bin, drop, offline, broken messages), `MOCK_ROOMBA_NAME`, and a Docker `fleet` profile with all six models. New `npm run test:e2e:fleet`, `npm run docker:up:fleet` and `npm run screenshots`; `npm run test:e2e` covers many more scenarios.
+**Fixed**
+- Room-by-room cleaning failed with error 32 (#39); the map version is now refreshed on every update.
+- The *Robots* list in the settings was empty, so robots could not be added or edited.
+- A setting of the wrong kind in a hand-written `config.json` (for example `"fanSpeed": "yes"`) stopped all state updates. It now falls back to the default.
+- The same `blid` twice in `roombas` made two connections fight over the robot. Only the first entry is used.
+- Bin sensors, the stuck sensor and room switches stayed in the Home app after you turned them off. A robot removed from `roombas` stayed as a dead tile. Both are cleaned up at the next start (with a cloud login nothing is removed, so a failed login never wipes your setup).
+- A command to a robot that is not connected is refused ("No Response") instead of being dropped.
+- Turning the robot on within 5 seconds of turning it off no longer sends it back to the dock.
+- After a connection storm (for example a router restart) the plugin waited a flat 5 minutes. It now waits 30 seconds, then 1, 2 and 5 minutes.
+- A missing or out-of-range battery level no longer reaches HomeKit; the bin filter tile no longer shows an empty "%".
+- Closing a robot connection always ends the old client, so no second client keeps running. Room switches keep their change listener, and a map update no longer clears selected rooms.
+- Security: the iRobot e-mail and password are not passed on a command line any more, and the password is sent in the request body, never in a URL.
 
-### Unreleased (10)
-- Settings form: options are grouped into Account, Display, Behavior and Advanced (collapsed). Titles and descriptions are short sentences, typos are fixed ("defualt", "Homekit"), and `roombas[].multiRoom` defaults to `false`. No option was renamed or removed, so existing `config.json` files keep working.
-- Tooling: `npm run lint` now checks `test/`, `tools/` and `scripts/` too, with one code style (4 spaces, semicolons) and naming rules. The `watch` script and `nodemon.json` are removed; use the Docker setup (`npm run docker:up`) to try the plugin in Homebridge.
-- The `.idea/` folder is no longer in the repository.
-
-### Unreleased (9)
-- **Breaking:** Homebridge 2.0 or newer is required (`engines.homebridge` is `^2.0.0`). The code is now type-checked against Homebridge 2.5, which has stricter types. Users on Homebridge 1.x should stay on the previous plugin version.
-- Packaging: `package.json` has a `files` allowlist (`dist`, `config.schema.json`, `homebridge-ui`, `README.md`, `CHANGELOG.md`, `LICENSE`) and `.npmignore` is gone. The package contains 114 files. Tests import `@homebridge/hap-nodejs` (the HAP library of Homebridge 2), which is a dev dependency.
-
-### Unreleased (8)
-- **Breaking (internal):** the robot details in the accessory cache moved from `context.device` to `context.robot`. The plugin renames it at the first start; the settings page reads both names.
-- The settings page no longer has a backend (`homebridge-ui/server.js`) and the dependency `@homebridge/plugin-ui-utils` is removed. The page uses `homebridge.getCachedAccessories()` from the Homebridge UI.
-
-### Unreleased (7)
-- **Breaking (internal):** discovery runs inside the plugin process. The cloud login uses the built-in `fetch` and the address lookup uses a UDP socket (`src/discovery/`). The two helper scripts in `src/scripts/` are gone, together with the build step that made them executable. The old address script restarted itself, which did not work on Windows; discovery now works on every platform that runs Homebridge.
-- Login errors are typed (`CloudLoginError`) and show a safe message. The iRobot password is sent in the request body, never in a URL or process argument.
-- Renamed: `getRoombas` is `discoverRobots`, `getModel` is `modelFromSku`, `getMultiRoom` is `supportsRoomCleaning`.
-- Tests: the cloud login runs against a fake `fetch`, the address lookup against a fake robot on `127.0.0.1`.
-
-### Unreleased (6)
-- Refactor: `src/platformAccessory.ts` (942 lines) is split into `src/accessory/`: `roombaAccessory.ts`, `robotConnection.ts`, `roomSwitches.ts`, `homekitState.ts`, `activeStatus.ts`, `binSensors.ts`, `ciphers.ts`, `serviceHelpers.ts` and `robotLog.ts`. Classes are renamed `RoombaPlatform` and `RoombaAccessory`. The `platform` value in `config.json` (`iRobotPlatform`) does not change.
-- Fixed: closing a robot connection (cipher change, retry after a reconnect storm, shutdown) now removes the old client's listeners and always calls `end()`, so no second client keeps running. The retry timer is cancelled on shutdown.
-- HomeKit values use the HAP constants (`CurrentFanState.BLOWING_AIR` and so on) instead of numbers. Ten near-identical read handlers became one helper.
-- Log messages start with `[robot name]`, are normal sentences, and use `warn` for things the user can fix.
-- Tests: the prototype hack is gone. Tests now build a real accessory with a fake robot client (`test/helpers/`).
-
-### Unreleased (5)
-- Types: `noImplicitAny` is on. The robot state (`RobotState`), the saved maps and `accessory.context` (`RoombaContext`) are typed, and `src/dorita980.ts` is now `src/types/dorita980.d.ts`.
-- All settings and their defaults are read in one place, `resolveConfig` in `src/config.ts`. A test checks that each default equals the one in `config.schema.json`.
-- `bin: "none"` now means an empty list of sensors instead of an unknown sensor name.
-- Linting uses type information and fails on promises nobody awaits (`no-floating-promises`).
-- Discovery no longer changes the robot objects in your config.
-
-### Unreleased (4)
-- **Security:** the iRobot e-mail and password are no longer passed as command line arguments to the login script. They go through its stdin, so other users on the same machine cannot read them with `ps`.
-- **Security (breaking):** the robot password is no longer saved in Homebridge's accessory cache (`context.device.password`). The old value is removed from disk the next time the plugin starts. The Devices tab of the settings page no longer shows the password or an online/offline state.
-- Fixed: the connection state (`connected`) is kept in memory only. It was saved to disk, so the settings page could show "Online" for a robot that had been gone for hours.
-- The settings page writes cached values with `textContent`, not `innerHTML`.
-
-### Unreleased (3)
-- Fixed: room switches no longer lose their HomeKit change listener (`removeAllListeners()` removed), so other devices and automations see room changes again.
-- Fixed: room switches are found by subtype and removed when the room leaves the saved map.
-- Fixed: a map update no longer clears the selected rooms while the switches still show them as on.
-- Fixed: Identify uses the `identify` accessory event and logs failures. Fixed typo "Seting" in log messages.
-
-### Unreleased (2)
-- Docs: marked the 960, 985, j7 Combo and j9+ as working in the README and removed the outdated `Supported Devices.md`.
-- Added a cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1-3) on a Braava. New option `fanSpeed` (default `true`) hides it. The new logic lives in `src/cleaningPower.ts`.
-
-### Unreleased
-- **Changed (breaking):** `status` and `eveStatus` default to `auto`: the Roomba is on while any cleaning cycle (`clean`, `quick`, `spot`) runs. Before, only `clean` counted, so 600 and 900 series never showed as on.
-- Robot errors are logged once with the iRobot app text (new `src/errors.ts`).
-- Fixed error 32 on room-by-room cleaning (#39): the saved `user_pmapv_id` is refreshed from the robot's `pmaps` on every update.
-- Added `accessoryType` (`fan` or `switch`) so Siri "turn on the fan" no longer starts the Roomba (#44).
-- Room-by-room support is read from the robot's capabilities (`cap.maps`), so newer models work without a code change; `c`, `x` and `m` model names are recognised.
-- Mock Roomba: model profiles, error codes, mission completion and the err32 scenario.
-
+**Behind the scenes**
+- The code is split into `src/accessory/` and `src/discovery/`, fully typed and linted, with specs in `specs/` that describe what each part is for.
+- A mock Roomba (all six model families, a control API, a mock iRobot cloud and a second client on the robot's one connection) and five Docker end-to-end suites test the plugin in a real Homebridge, also against the Homebridge beta.
 
 ### 3.2.5-alpha.6 
 - Added extra logging on extra step after stop + Adjusted how it is executed

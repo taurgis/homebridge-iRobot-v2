@@ -21,8 +21,13 @@ jobs:
           node-version: '22.x'
           registry-url: 'https://registry.npmjs.org'
 
+      # The notes may already be in CHANGELOG.md (a release that was prepared in a pull request): then they are not added twice.
       - name: Update changelog
         run: |
+          if grep -qxF "### ${{ github.event.release.name }}" CHANGELOG.md; then
+            echo "CHANGELOG.md already has the notes of this release"
+            exit 0
+          fi
           x=`printf "### ${{ github.event.release.name }} \n"; echo "${{ github.event.release.body }}"; printf '\n\n'; cat CHANGELOG.md`
           echo "$x" > CHANGELOG.md
 
@@ -45,8 +50,8 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "github-actions"
           git add --all
-          npm version ${{ github.event.release.tag_name }}
-          git tag -d ${{ github.event.release.tag_name }}
+          npm version ${{ github.event.release.tag_name }} --allow-same-version
+          git tag -d ${{ github.event.release.tag_name }} || true
 
       - name: Push changes
         #if: steps.commit.outputs.push == 'true'
