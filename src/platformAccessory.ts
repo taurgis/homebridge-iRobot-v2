@@ -6,6 +6,8 @@ const eventEmitter = new events.EventEmitter();
 import { Robot } from './getRoombas';
 import dorita980 from '@karlvr/dorita980';
 import { describeError, ERROR_SMART_MAP } from './errors';
+import { parseOffAction } from './offAction';
+import { roomKey, setRoomActive } from './rooms';
 import { CARPET_MODE_NAMES, getPowerKind, getPowerSpeed, PowerKind, speedToCarpetMode, speedToWetness } from './cleaningPower';
 
 /** Values of `cleanMissionStatus.cycle` that mean the robot is working. */
@@ -459,7 +461,7 @@ export class iRobotPlatformAccessory {
             this.binMotion.updateCharacteristic(this.platform.Characteristic.MotionDetected, this.binFull === 1);
         }
 
-        if (this.platform.config.hideStuckSensor) {
+        if (!this.platform.config.hideStuckSensor) {
             this.stuck.updateCharacteristic(this.platform.Characteristic.MotionDetected, this.stuckStatus);
         }
 
@@ -593,13 +595,11 @@ export class iRobotPlatformAccessory {
                         if (activate) {
                             this.accessory.context.activeMap = index;
 
-                            if (!this.accessory.context.activeRooms.includes(region.region_id + ':' + region.type)) {
-                                this.accessory.context.activeRooms.push(region.region_id + ':' + region.type);
-                            }
+                            setRoomActive(this.accessory.context.activeRooms, roomKey(region.region_id, region.type), true);
 
                             this.setRoomMode(true);
                         } else {
-                            this.accessory.context.activeRooms.splice(this.accessory.context.activeRooms.indexOf(region.region_id + ':' + region.type));
+                            setRoomActive(this.accessory.context.activeRooms, roomKey(region.region_id, region.type), false);
 
                             if (this.accessory.context.activeRooms.length === 0) {
                                 this.setRoomMode(false);
@@ -769,7 +769,8 @@ export class iRobotPlatformAccessory {
      */
     async set(value: CharacteristicValue) {
         if (this.accessory.context.connected) {
-            const configOffAction: string[] = (this.platform.config.offAction ?? 'pause:dock').split(':');
+            const offAction = parseOffAction(this.platform.config.offAction);
+            const offText = offAction.first + (offAction.second ? ' and ' + offAction.second : '');
             let args;
 
             try {
@@ -821,25 +822,33 @@ export class iRobotPlatformAccessory {
                         this.starting = false;
                     }, this.device.multiRoom ? 1000 : 0);
                 } else {
-                    await this.roomba[configOffAction[0]]();
+                    await this.roomba[offAction.first]();
 
                     this.platform.log.info('Stopping Clean Cycle');
 
-                    setTimeout(async () => {
-                        this.platform.log.info('Executing second action:', configOffAction[1]);
+                    const second = offAction.second;
 
-                        await this.roomba[configOffAction[1]]();
-                    }, 5000);
+                    if (second) {
+                        setTimeout(async () => {
+                            this.platform.log.info('Executing second action:', second);
+
+                            try {
+                                await this.roomba[second]();
+                            } catch (err) {
+                                this.platform.log.error('Could not', second, this.device.name, String(err));
+                            }
+                        }, 5000);
+                    }
 
                     this.starting = false;
                 }
                 this.platform.log.debug('Set', this.device.name, 'To',
-                    value === 0 ? configOffAction[0] + (configOffAction[1] !== 'none' ? ' and ' + configOffAction[1] : '') : 'Clean',
+                    value === 0 ? offText : 'Clean',
                     this.roomByRoom ? 'With args:' + JSON.stringify(args) : '');
 
             } catch (err) {
                 this.platform.log.warn('Error Seting', this.device.name, 'To',
-                    value === 0 ? configOffAction[0] + (configOffAction[1] !== 'none' ? ' and ' + configOffAction[1] : '') : 'Clean',
+                    value === 0 ? offText : 'Clean',
                     this.roomByRoom ? 'With args:' + JSON.stringify(args) : '');
                 this.platform.log.error(err as string);
                 this.starting = false;

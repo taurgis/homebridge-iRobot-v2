@@ -36,9 +36,3 @@ platform alias and the plugin name (`homebridge-irobot-v2`); both must match `pa
   [[accessory]].
 - Cached accessories whose robot is no longer configured are not removed or unregistered. (Observed
   behaviour; no decision recorded.)
-
-## Known deviations
-
-- When a robot has no address (`device.ip === 'undefined'`, a string), the loop `return`s, which
-  also skips every robot after it. Unreachable robots are filtered out earlier, so this is a
-  leftover guard that cannot normally be reached.

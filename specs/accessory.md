@@ -52,7 +52,7 @@ cache, and fail with *service communication failure* while the robot is disconne
 - **Battery.** Level is `batPct`. Charging is `phase === "charge"`. Low is true only while
   charging and below `lowBattery` percent (default 20). (This reads as inverted, but it is what the
   code does; no decision recorded.)
-- **Stuck.** True while `phase === "stuck"`. The log says "Is Stuck!" on entry and "Thank You For
+- **Stuck.** The sensor (when not hidden) is pushed to HomeKit on every state message, and is true while `phase === "stuck"`. The log says "Is Stuck!" on entry and "Thank You For
   Freeing Me" on exit.
 
 ## Commands from HomeKit
@@ -61,8 +61,9 @@ cache, and fail with *service communication failure* while the robot is disconne
   rooms first can finish). A second *on* while one is starting is ignored. Whole-home cleaning
   sends `clean` then `resume`; room-by-room cleaning sends a region list ([[rooms]]).
 - **Off.** `offAction` is `<first>:<second>` with first in `pause|stop` and second in
-  `dock|find|none`. The first command runs at once, the second 5 seconds later. Default
-  `pause:dock`.
+  `dock|find|none` (`src/offAction.ts`). The first command runs at once, the second 5 seconds
+  later; `none` means there is no second command. An unknown value falls back to the default
+  `pause:dock`. A failing second command is logged, never thrown.
 - **Identify.** Sends `find` (the robot beeps; some models stay silent while docked).
 - Every command is dropped silently when the robot is disconnected.
 
@@ -80,10 +81,5 @@ cache, and fail with *service communication failure* while the robot is disconne
 
 ## Known deviations
 
-- With `offAction` ending in `:none`, the second command looks up `roomba.none`, which does not
-  exist; the resulting error is thrown inside a timer callback and is not caught.
-- `updatePlatformAccessoryCharacteristics` updates the stuck sensor only when `hideStuckSensor` is
-  **true**, when `this.stuck` does not exist. With the sensor shown, HomeKit only sees changes when
-  it reads the value.
 - Disconnects leave `RotationSpeed`, room and bin values as they were; nothing marks them stale
   other than the failing reads.

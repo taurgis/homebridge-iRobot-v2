@@ -28,7 +28,8 @@ So a room switch appears only after that room has been cleaned once from the iRo
 
 - One `Switch` per region, named `Map <index> Room <region_id> <type>`, subtype
   `<index>:<region_id>:<type>`.
-- Turning one on selects its map as the active map, adds the region to `activeRooms` and switches the
+- Selection is kept by `setRoomActive` (`src/rooms.ts`): switching a room on or off changes only that
+  room. Turning one on selects its map as the active map, adds the region to `activeRooms` and switches the
   main service to room-by-room mode ([[accessory]]). Turning the last one off switches back to
   cleaning everywhere. Only one map is active at a time.
 - Starting a clean in room-by-room mode sends `cleanRoom` with `ordered: 1`, the active map's
@@ -46,6 +47,4 @@ to try again ([[errors]]). The mock reproduces this ([[mock-roomba]]).
 
 ## Known deviations
 
-- Turning a room off calls `activeRooms.splice(index)` without a count, which also removes every room
-  after it in the list.
 - The room switch names use ids, not the room names the robot knows.

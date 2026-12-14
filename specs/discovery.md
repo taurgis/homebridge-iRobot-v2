@@ -26,15 +26,19 @@ Turn the user's config into a list of reachable robots, each with everything the
 
 ## Finding the address
 
-For every robot with a name, BLID and password, `getRoombaIP.js <blid>` broadcasts the UDP message
+A robot missing name, BLID or password is skipped with an error. For every other robot there are
+two cases:
+
+- **`autoConfig: false` with an `ip` and a `model` (or `info.sku`) in the config.** The user typed
+  the details in, so no lookup runs. `model` and `multiRoom` are filled from the sku when left out.
+- **Everything else, including `autoConfig: false` with no address.** `getRoombaIP.js <blid>` broadcasts the UDP message
 `irobotmcs` on port 5678 and waits for a reply whose hostname is `Roomba-<blid>` or `iRobot-<blid>`.
 It retries up to 5 times, 5 seconds each, then prints "No Roomba Found". The reply provides `ip`,
 `sku` (stock keeping unit, the model code), `ver`, `mac`, `sw` and, on newer firmware, `cap`
 (capabilities).
 
 A robot that does not answer is logged as an error with a hint about the network, then dropped with
-a warning. A robot missing name, BLID or password is skipped with an error. Neither stops other
-robots.
+a warning. Neither case stops other robots.
 
 ## Model and room support
 
@@ -46,11 +50,12 @@ robots.
   `j` above 4, `i` above 2 and `m6`.
 - `disableMultiRoom` in the config overrides the result for every robot ([[platform]]).
 
+## Logging
+
+The output of the credential script contains the password of every robot on the account, so it is
+never logged; only the number of robots found is.
+
 ## Known deviations
 
-- `getRoombas` skips a robot only when `autoConfig` is false and `config.autoDiscovery` is set; no
-  `autoDiscovery` option exists in the schema, so `autoConfig` has no effect today.
-- The raw output of the credential script, which contains robot passwords, is logged at debug
-  level.
 - Both scripts are run with `spawnSync`, which blocks Homebridge's event loop for the length of the
   lookup (up to about 25 seconds per unreachable robot).

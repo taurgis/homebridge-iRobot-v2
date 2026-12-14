@@ -65,7 +65,6 @@ the same change, and tests drive the mock with the real client library. See [[mo
 
 - A robot that cannot be reached at startup gets no accessory and a warning; it never blocks the
   other robots.
-- Robot credentials, e-mail addresses and passwords must not reach the log. Known deviation:
-  `getRoombas` logs the raw credential-script output, which contains robot passwords, at debug
-  level (see [[discovery]]).
+- Robot credentials, e-mail addresses and passwords must not reach the log (see [[discovery]]).
+  `test/getRoombas.test.ts` checks this for the cloud login.
 - Every command to a robot is skipped when the connection is down (`context.connected` is false).

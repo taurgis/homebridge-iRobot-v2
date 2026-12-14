@@ -15,7 +15,8 @@ export function getRoombas(email: string, password: string, log: Logger, config:
 
         try {
             robots = JSON.parse(Robots);
-            log.debug(Robots);
+            // Never log the parsed output: it holds the password of every robot on the account.
+            log.debug('iRobot login succeeded, robots found:', robots.length);
         } catch {
             log.error('Failed to login to iRobot, see below for details');
             log.error(Robots);
@@ -26,12 +27,20 @@ export function getRoombas(email: string, password: string, log: Logger, config:
     const badRoombas: Robot[] = [];
 
     robots.forEach(robot => {
-        if (robot.autoConfig || !config.autoDiscovery) {
-            if (!robot.name || !robot.blid || !robot.password) {
-                log.error('Skipping configuration for roomba:', robot.name, 'due to missing name, blid or password');
-                return;
-            }
+        if (!robot.name || !robot.blid || !robot.password) {
+            log.error('Skipping configuration for roomba:', robot.name, 'due to missing name, blid or password');
+            return;
+        }
 
+        if (hasManualSettings(robot)) {
+            log.info('Using the address and model from the config for roomba:', robot.name);
+
+            robot.model = robot.model || getModel(robot.info?.sku ?? '');
+            robot.multiRoom = robot.multiRoom ?? getMultiRoom(robot.model);
+            robot.info = { ...robot.info, sw: robot.info?.sw ?? '' };
+
+            goodRoombas.push(robot);
+        } else {
             log.info('Configuring roomba:', robot.name);
 
             const result = spawnSync('node', [__dirname + '/scripts/getRoombaIP.js', robot.blid]);
@@ -55,8 +64,6 @@ export function getRoombas(email: string, password: string, log: Logger, config:
                     badRoombas.push(robot);
                 }
             }
-        } else {
-            log.info('Skipping configuration for roomba:', robot.name, 'due to config');
         }
     });
 
@@ -65,6 +72,14 @@ export function getRoombas(email: string, password: string, log: Logger, config:
     }
 
     return goodRoombas;
+}
+
+/**
+ * True when the user turned off `autoConfig` and filled in the address and model by hand, so no network lookup is needed.
+ * A robot with `autoConfig: false` but no address or model is looked up anyway, because it cannot work without them.
+ */
+export function hasManualSettings(robot: Partial<Robot>): boolean {
+    return robot.autoConfig === false && !!robot.ip && !!(robot.model || robot.info?.sku);
 }
 
 export function getModel(sku: string): string {
