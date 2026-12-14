@@ -217,6 +217,44 @@ scenario('Homebridge stops and starts again: the robot is released and found aga
     expectNoCrash(120);
 });
 
+scenario('The iRobot app takes the robot\'s one connection for 40 seconds: "no response", no start from HomeKit, then the plugin takes it back', async () => {
+    await fresh();
+    await mock(1, '/app-session', { seconds: 40 });
+    await waitFor('HomeKit answers "no response" while the app holds the connection', noResponse, 60000);
+    await setValue(ROBOT, 'Active', 1);
+    await expectStays('a start from HomeKit does not reach the robot while the app holds the connection', async () => (await phase(1)) === 'charge', 5000);
+    await sleep(40000);
+    await waitFor('the plugin takes the connection back and follows the robot', async () => {
+        await mock(1, '/battery', { pct: 77 }).catch(() => undefined);
+
+        return (await value(BATTERY, 'BatteryLevel')) === 77;
+    }, 240000);
+    await waitFor('a command is accepted again', async () => !(await noResponse()));
+    expectNoCrash(300);
+});
+
+scenario('The app holds the connection for 3 minutes: the plugin waits politely (no flood) and recovers by itself', async () => {
+    await fresh();
+
+    const attemptsBefore = countInLog('trying to reconnect', 600);
+
+    await mock(1, '/app-session', { seconds: 180 });
+    await sleep(190000);
+
+    const attempts = countInLog('trying to reconnect', 600) - attemptsBefore;
+
+    if (attempts > 40) {
+        throw new Error(`The plugin tried to reconnect ${attempts} times in 3 minutes: it floods the robot`);
+    }
+    console.log(`ok: ${attempts} reconnect attempts in 3 minutes`);
+    await waitFor('the plugin follows the robot again after the app has gone', async () => {
+        await mock(1, '/battery', { pct: 64 }).catch(() => undefined);
+
+        return (await value(BATTERY, 'BatteryLevel')) === 64;
+    }, 360000);
+    expectNoCrash(600);
+});
+
 scenario('The robot reboots (all state reset) while Homebridge is connected', async () => {
     await fresh();
     await setValue(ROBOT, 'Active', 1);

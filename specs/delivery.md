@@ -16,9 +16,9 @@ warnings; one style with 4 spaces, single quotes and semicolons; naming rules fo
 five on Node 20, 22, 24 and 26 for pushes to `develop` and `master`, for pull requests, and on
 demand. The supported Node range is in `engines` of `package.json` (^20.19, ^22.13, ^24, ^26) and
 must match the CI matrix. A second job (`e2e.yml`) starts Homebridge 2 and the mock in Docker and
-runs four end-to-end suites: `test:e2e` (one robot in normal use), `test:e2e:faults` (network loss, a
-silent connection, broken messages, missions that end by themselves), `test:e2e:config` (start-up problems
-and every option) and `test:e2e:fleet` (six robots, one per model). They drive Homebridge through its UI API
+runs five end-to-end suites: `test:e2e` (one robot in normal use), `test:e2e:faults` (network loss, a
+silent connection, another app taking the connection, broken messages, missions that end by themselves), `test:e2e:config` (start-up problems
+and every option), `test:e2e:cloud` (the cloud login against a mock cloud) and `test:e2e:fleet` (six robots, one per model). They drive Homebridge through its UI API
 and break the mock through its control API ([[mock-roomba]]). The scenarios are listed in [[e2e-scenarios]].
 Pull requests may be merged once CI is green.
 

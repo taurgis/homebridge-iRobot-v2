@@ -5,7 +5,7 @@ title: End-to-end scenarios — what the Docker suites check
 status: active
 parent: delivery
 references: [mock-roomba, accessory, config, discovery, rooms, errors]
-tags: [scripts/e2e-docker.mjs, scripts/e2e-faults.mjs, scripts/e2e-config.mjs, scripts/e2e-fleet.mjs, scripts/lib/e2e.mjs, .github/workflows/e2e.yml]
+tags: [scripts/e2e-docker.mjs, scripts/e2e-faults.mjs, scripts/e2e-config.mjs, scripts/e2e-cloud.mjs, scripts/e2e-fleet.mjs, scripts/lib/e2e.mjs, .github/workflows/e2e.yml]
 ---
 
 # End-to-end scenarios
@@ -51,6 +51,8 @@ levels; a dropped connection and a robot that is offline for 20 seconds.
 | Identify | No crash |
 | Homebridge restarts | The plugin disconnects ("disconnecting") and the robot is found again |
 | Robot reboots | HomeKit follows the robot after a dropped connection |
+| The iRobot app takes the connection for 40 seconds | HomeKit answers "no response"; a start from HomeKit does not reach the robot; the plugin takes the connection back |
+| The app holds it for 3 minutes | The plugin backs off (about 18 attempts, no flood) and follows the robot again by itself |
 
 **`e2e-config.mjs` (settings and start-up).**
 
@@ -73,6 +75,24 @@ levels; a dropped connection and a robot that is offline for 20 seconds.
 | `disableMultiRoom` | Room switches go away, bin sensors come ([[rooms]]) |
 | Plain restart | One tile, state refreshed, cache restored |
 
+**`e2e-cloud.mjs` (the cloud login).** In the Docker stack the three host names the plugin logs in to
+(`accounts.us1.gigya.com`, `unauth1.prod.iot.irobotapi.com`, `unauth2.prod.iot.irobotapi.com`) lead to the mock
+cloud ([[mock-roomba]]), and Node trusts its certificate, so the plugin's own login code runs unchanged. The
+scenarios set the mock cloud's answers through its control API. The robot itself still comes from the mock robot
+on the network, found by BLID.
+
+| Scenario | What must hold |
+| --- | --- |
+| Good login | The robot and its password come from the cloud; the robot works; no password in the log |
+| Wrong account password | "Failed to login to iRobot" and "Authentication error"; the cached robot stays; recovers when fixed |
+| Account locked | Reported; the cached robot stays; recovers |
+| Gigya down, nonsense, or an answer without the proof | Reported each time; no crash; the cached robot stays; recovers |
+| First iRobot server down | The second server is used and the login works |
+| Both iRobot servers fail | Reported; no password in the log; the cached robot stays; recovers |
+| Slow cloud (8 seconds) | The robot is still found |
+| Account with no robots, or with a robot not on the network | No crash; the reachable robot is not held back |
+| Login runs again at every start | A robot that shows up in the account later is picked up |
+
 **`e2e-fleet.mjs` (six robots).** Every model has the right services; all six clean at once; a problem on one
 robot stays there; one robot goes away and comes back; rooms on two robots; a map change (error 32) is repaired;
 a robot removed from the config disappears and returns when added again; no crash in the log.
@@ -85,8 +105,12 @@ setting was turned off ([[accessory]], [[rooms]]).
 
 ## Known limits
 
-- The cloud login is not run against iRobot's servers: its failure path is tested, its success path only by
-  unit tests.
-- A second client taking the robot's one connection is not simulated: the mock hands the connection to the newest
-  client, while a real robot refuses the newcomer. `/offline` stands in for it.
-- Time-bound scenarios (the keep-alive, the reconnect storm wait) make the full run long, about 40 minutes.
+- The mock cloud follows the public sources for the two login services. The exact wording of real error answers
+  (for example the code of a locked account) is partly a guess, marked in `cloud.mjs`. The real servers are never
+  contacted by the suites.
+- The robot refusing a second client is simulated by cutting the connection without an MQTT answer. That the real
+  firmware does exactly this is a guess ([[mock-roomba]]).
+- After a long takeover the plugin waits up to 5 minutes before it tries again (the reconnect backoff in
+  [[accessory]]), so a user who closes the app may wait that long. This is by design, to spare the robot.
+- Time-bound scenarios (the keep-alive, the reconnect storm wait, a 3-minute takeover) make the full run long, about
+  45 minutes.

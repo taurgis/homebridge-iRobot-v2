@@ -28,6 +28,8 @@ jobs:
         run: npm run test:e2e:faults
       - name: Try every setting and start-up problem
         run: npm run test:e2e:config
+      - name: Log in to the mock iRobot cloud (good and bad answers)
+        run: npm run test:e2e:cloud
       - name: Start five more robots (one of every model)
         run: docker compose --profile fleet up -d --build
       - name: Drive all six robots through Homebridge

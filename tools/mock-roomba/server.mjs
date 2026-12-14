@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:tls';
 import { Aedes } from 'aedes';
 
+import { startMockCloud } from './cloud.mjs';
 import { MockRobot } from './robot.mjs';
 
 function selfSignedCert() {
@@ -34,11 +35,16 @@ function selfSignedCert() {
  * @param {string} [options.model] robot model profile, see models.mjs (default i7)
  * @param {number} [options.missionMinutes] robot minutes until a mission finishes by itself (0 = never)
  * @param {number} [options.controlPort] HTTP port of the control API (0 picks a free one), or null to disable it
+ * @param {'first'|'newest'} [options.slot] who gets the robot's single connection when two clients want it. `first` (default)
+ *   is a real robot: the client that is connected stays, and a newcomer is refused. `newest` hands the connection to the
+ *   newcomer, which older versions of the mock did.
+ * @param {object} [options.cloud] also start the mock iRobot cloud (see cloud.mjs): `{ email, password, robots, port, tls }`.
+ *   `robots` defaults to this robot.
  * @param {MockRobot} [options.robot]
  */
 export async function startMockRoomba({
     blid = 'MOCKBLID0001', name = 'Mock Roomba', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7',
-    missionMinutes = 0, controlPort = null, robot,
+    missionMinutes = 0, controlPort = null, slot = 'first', cloud = null, robot,
 } = {}) {
     robot ??= new MockRobot({ blid, name, model, missionMinutes });
     const aedes = await Aedes.createBroker();
@@ -49,6 +55,21 @@ export async function startMockRoomba({
     let offlineUntil = 0;
     // While set, the robot looks connected but says nothing: Wi-Fi that dies without closing the TCP connection.
     let frozenUntil = 0;
+    // While set, the iRobot app (a second client) holds the single connection: the plugin is refused until it is gone.
+    let appSessionUntil = 0;
+
+    // A real robot has one local connection. A client that arrives while another one is connected, or while the app has the
+    // connection, is cut off at once, without an MQTT answer. That the real firmware answers with silence rather than an MQTT
+    // error code is a guess, based on reports of "connection reset" from people who run the app and Home Assistant together.
+    aedes.preConnect = (client, packet, done) => {
+        const taken = Date.now() < appSessionUntil || (slot === 'first' && current && !current.closed);
+
+        if (taken) {
+            // Cut the connection at once; without this the client waits for an answer until its connect timeout.
+            client.conn.destroy();
+        }
+        done(null, !taken);
+    };
 
     aedes.authenticate = (client, username, pass, done) => {
         if (Date.now() < offlineUntil) {
@@ -65,10 +86,18 @@ export async function startMockRoomba({
     const publishState = () => Date.now() < frozenUntil || aedes.publish({ topic, payload: JSON.stringify(robot.shadowUpdate()), qos: 0, retain: false }, () => {});
 
     aedes.on('clientReady', (client) => {
-        current?.close();
+        if (slot === 'newest') {
+            current?.close();
+        }
         current = client;
         // The robot pushes its state to every connected client without a subscription.
         client.subscribe({ subscriptions: [{ topic, qos: 0 }] }, () => publishState());
+    });
+
+    aedes.on('clientDisconnect', (client) => {
+        if (client === current) {
+            current = null;
+        }
     });
 
     aedes.on('publish', (packet, client) => {
@@ -147,16 +176,29 @@ export async function startMockRoomba({
             }
             setTimeout(() => current?.close(), seconds * 1000).unref();
         },
+        /**
+         * The iRobot app takes the robot's single connection for `seconds`: the plugin's connection is closed and every new
+         * attempt is cut off until the time is over. This is what a user does by opening the iRobot app on the same network.
+         */
+        startAppSession(seconds) {
+            appSessionUntil = Date.now() + seconds * 1000;
+            current?.close();
+        },
+        /** The app lets go of the connection, so the plugin can take it again. */
+        endAppSession() {
+            appSessionUntil = 0;
+        },
         /** Publish any text as a state message, for example broken JSON. */
         publishRaw(payload, rawTopic = topic) {
             aedes.publish({ topic: rawTopic, payload: Buffer.from(String(payload)), qos: 0, retain: false }, () => {});
         },
     };
 
+    const mockCloud = cloud ? await startMockCloud({ robots: [{ blid, name: robot.state.name, password }], ...cloud }) : null;
     let http = null;
 
     if (controlPort !== null) {
-        http = createHttpServer((request, response) => handleControl(request, response, { robot, controls, publishState }));
+        http = createHttpServer((request, response) => handleControl(request, response, { robot, controls, publishState, cloud: mockCloud }));
         await new Promise((resolve) => http.listen(controlPort, resolve));
     }
 
@@ -164,10 +206,12 @@ export async function startMockRoomba({
         robot,
         port: server.address().port,
         controlPort: http?.address().port,
+        cloud: mockCloud,
         publishState,
         ...controls,
         async close() {
             http?.close();
+            await mockCloud?.close();
             clearInterval(clock);
             udp?.close();
             server.close();
@@ -177,7 +221,15 @@ export async function startMockRoomba({
 }
 
 /** Route table of the control API. Each handler gets the parsed JSON body and returns the JSON answer. */
-function controlRoutes({ robot, controls }) {
+function controlRoutes({ robot, controls, cloud }) {
+    const needCloud = () => {
+        if (!cloud) {
+            throw new Error('The mock cloud is not running: set MOCK_CLOUD_PORT');
+        }
+
+        return cloud;
+    };
+
     return {
         'GET /status': () => ({ model: robot.model, state: robot.state }),
         'POST /error': ({ code = 1, phase = 'stuck' }) => robot.setError(Number(code), { phase }),
@@ -193,6 +245,26 @@ function controlRoutes({ robot, controls }) {
         'POST /drop': () => controls.drop(),
         'POST /offline': ({ seconds = 10 }) => controls.goOffline(Number(seconds)),
         'POST /freeze': ({ seconds = 120 }) => controls.freeze(Number(seconds)),
+        'POST /app-session': ({ seconds = 30 }) => controls.startAppSession(Number(seconds)),
+        'POST /app-session-end': () => controls.endAppSession(),
+        'GET /cloud-status': () => ({ ...needCloud().state, password: undefined }),
+        // Never hand the account password back: it is only ever compared.
+        'POST /cloud': ({ modes, robots, email, password, reset }) => {
+            const mockCloud = needCloud();
+
+            if (reset) {
+                mockCloud.reset();
+            }
+            if (modes) {
+                mockCloud.setModes(modes);
+            }
+            if (robots) {
+                mockCloud.setRobots(robots);
+            }
+            if (email !== undefined || password !== undefined) {
+                mockCloud.setAccount(email ?? mockCloud.state.email, password ?? mockCloud.state.password);
+            }
+        },
         'POST /raw': ({ payload = '', topic }) => controls.publishRaw(payload, topic),
         'POST /raw-state': ({ state = {} }) => controls.publishRaw(JSON.stringify({ state: { reported: state } })),
     };
@@ -204,6 +276,13 @@ function handleControl(request, response, parts) {
 
     request.on('data', (chunk) => chunks.push(chunk));
     request.on('end', () => {
+        // The certificate of the mock cloud as plain text, so a container can fetch it and trust it before it starts.
+        if (request.method === 'GET' && request.url === '/cloud-ca.pem' && parts.cloud?.certificate) {
+            response.writeHead(200, { 'content-type': 'application/x-pem-file' });
+
+            return response.end(parts.cloud.certificate);
+        }
+
         const route = controlRoutes(parts)[`${request.method} ${request.url.split('?')[0]}`];
         const send = (status, body) => {
             response.writeHead(status, { 'content-type': 'application/json' });
@@ -238,6 +317,12 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
         model: process.env.MOCK_ROOMBA_MODEL ?? 'i7',
         missionMinutes: Number(process.env.MOCK_ROOMBA_MISSION_MINUTES ?? 0),
         controlPort: process.env.MOCK_ROOMBA_CONTROL_PORT === undefined ? null : Number(process.env.MOCK_ROOMBA_CONTROL_PORT),
+        slot: process.env.MOCK_ROOMBA_SLOT ?? 'first',
+        cloud: process.env.MOCK_CLOUD_PORT === undefined ? null : {
+            port: Number(process.env.MOCK_CLOUD_PORT),
+            email: process.env.MOCK_CLOUD_EMAIL ?? 'mock@example.com',
+            password: process.env.MOCK_CLOUD_PASSWORD ?? 'mock-cloud-password',
+        },
     });
 
     console.log(`Mock Roomba ${mock.robot.blid} (${mock.robot.model}, ${mock.robot.sku}) listening on mqtts://0.0.0.0:${mock.port}`);

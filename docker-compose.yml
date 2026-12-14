@@ -24,6 +24,11 @@ services:
       MOCK_ROOMBA_TICK_MS: "2000"
       # The control API (see tools/mock-roomba/README.md): inject errors, drop the connection, and so on.
       MOCK_ROOMBA_CONTROL_PORT: "8080"
+      # The mock iRobot cloud (Gigya login + robot list) on port 443, for the cloud login. The Homebridge container
+      # points the real host names at this container and trusts its certificate (see homebridge below).
+      MOCK_CLOUD_PORT: "443"
+      MOCK_CLOUD_EMAIL: mock@example.com
+      MOCK_CLOUD_PASSWORD: mock-cloud-password
     ports:
       - "127.0.0.1:9001:8080"
     healthcheck:
@@ -139,6 +144,14 @@ services:
     ports:
       - "8581:8581"
       - "51826:51826"
+    # The plugin logs in to accounts.us1.gigya.com and unauth1/unauth2.prod.iot.irobotapi.com. Here those names lead to the
+    # mock cloud, and its certificate (fetched by startup.sh) is trusted by Node.
+    extra_hosts:
+      - "accounts.us1.gigya.com:172.28.0.10"
+      - "unauth1.prod.iot.irobotapi.com:172.28.0.10"
+      - "unauth2.prod.iot.irobotapi.com:172.28.0.10"
+    environment:
+      NODE_EXTRA_CA_CERTS: /homebridge/mock-cloud-ca.pem
     volumes:
       - ./docker/homebridge:/seed:ro
       - ./docker/homebridge/startup.sh:/homebridge/startup.sh
