@@ -239,12 +239,16 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <p>The slider sits at 33, 66 or 100 to match the robot. Setting it to 0 is ignored, because HomeKit sends 0 when it turns the fan off and that must not change the cleaning power. Set <code>fanSpeed</code> to <code>false</code> to hide the slider. A robot shown as a switch has no slider. The mop behaviour of the Braava (<code>rankOverlap</code>) is not exposed.</p>
 <h2 id="when-homekit-shows-the-roomba-as-on" class="tsd-anchor-link">When Homekit shows the Roomba as on<a href="#when-homekit-shows-the-roomba-as-on" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>With <code>status</code> left on <code>auto</code>, the Roomba counts as on while a cleaning cycle runs. The robot reports the cycle in <code>cleanMissionStatus.cycle</code>: <code>clean</code> on i, j, s and Braava models, <code>quick</code> on 600 and 900 series, and <code>spot</code> for spot cleaning. Older versions only looked for <code>clean</code>, so 600 and 900 series robots never showed as on unless <code>status</code> was set by hand. Pick another value in <code>status</code> or <code>eveStatus</code> to override.</p>
+<h2 id="low-battery-warning" class="tsd-anchor-link">Low battery warning<a href="#low-battery-warning" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>HomeKit shows the low battery warning while the robot is not on its dock and its battery is below <code>lowBattery</code> percent (default 20). A robot that is charging never warns, because it is about to recover. Set <code>lowBattery</code> to <code>0</code> to turn the warning off. Versions before this fix did the opposite and warned only while charging.</p>
+<h2 id="if-you-rename-a-robot" class="tsd-anchor-link">If you rename a robot<a href="#if-you-rename-a-robot" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Renaming a robot in the iRobot app used to stop the plugin from starting that robot, because Homebridge refused a second service with the same id. The plugin now keeps the existing services and renames them.</p>
 <h2 id="errors-in-the-log" class="tsd-anchor-link">Errors in the log<a href="#errors-in-the-log" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>When the robot reports an error, the log shows the code and the app text once, for example <code>reports error 2: Main brushes stuck</code>, and says when it clears.</p>
 <p>Error 32 (&quot;Smart map problem&quot;, issue #39) usually means the plugin sent an old map version for room-by-room cleaning. The robot changes the version whenever the map is edited or a whole-home clean runs. The plugin now reads the current version from the robot's <code>pmaps</code> field on every update, so the next start works. If error 32 keeps coming back, enable debug logging and open an issue with the <code>pmaps</code> and <code>lastCommand</code> lines.</p>
 <h2 id="for-contributors-and-agents" class="tsd-anchor-link">For contributors and agents<a href="#for-contributors-and-agents" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
-<li>Checks: <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>.</li>
+<li>Checks: <code>node scripts/spec-graph-check.mjs</code>, <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>. See <code>CONTRIBUTING.md</code>.</li>
 <li>Test without a robot: <code>npm run mock</code> starts a simulated Roomba. <code>MOCK_ROOMBA_MODEL</code> picks <code>i7</code>, <code>j7</code>, <code>s9</code>, <code>980</code>, <code>690</code> or <code>m6</code>. See <code>tools/mock-roomba/README.md</code>.</li>
 <li>The pieces: <code>src/getRoombas.ts</code> finds robots and decides what they can do, <code>src/platformAccessory.ts</code> turns robot state into HomeKit services, <code>src/errors.ts</code> holds the error table.</li>
 </ul>
@@ -254,7 +258,7 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 </ul>
 <h3 id="prerequisites" class="tsd-anchor-link">Prerequisites<a href="#prerequisites" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
-<li>To use this plugin, you will need to already have <a href="https://homebridge.io">Homebridge</a> (at least v1.3.5) or <a href="https://hoobs.org">HOOBS</a> (at least v4) installed. Refer to the links for more information and installation instructions.</li>
+<li>To use this plugin, you will need to already have <a href="https://homebridge.io">Homebridge</a> (v1.8 or newer, including v2) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.</li>
 </ul>
 <h3 id="setup" class="tsd-anchor-link">Setup<a href="#setup" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
@@ -307,6 +311,8 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li><a href="#choosing-how-the-roomba-appears-in-the-home-app"><span>Choosing how the <wbr/>Roomba appears in the <wbr/>Home app</span></a></li>
 <li><a href="#cleaning-power-fan-speed"><span>Cleaning power (fan speed)</span></a></li>
 <li><a href="#when-homekit-shows-the-roomba-as-on"><span>When <wbr/>Homekit shows the <wbr/>Roomba as on</span></a></li>
+<li><a href="#low-battery-warning"><span>Low battery warning</span></a></li>
+<li><a href="#if-you-rename-a-robot"><span>If you rename a robot</span></a></li>
 <li><a href="#errors-in-the-log"><span>Errors in the log</span></a></li>
 <li><a href="#for-contributors-and-agents"><span>For contributors and agents</span></a></li>
 <li><a href="#todo"><span>TODO:</span></a></li>
