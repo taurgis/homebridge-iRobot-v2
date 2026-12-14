@@ -12,16 +12,13 @@
  * The preference names and the three modes follow the Home Assistant roomba integration and dorita980 (both MIT).
  */
 
+import type { RobotState } from './types/robotState';
+
 export type PowerKind = 'carpetBoost' | 'wetness';
 export type CarpetMode = 'eco' | 'auto' | 'performance';
 
 /** The part of the robot state this module reads. */
-export interface PowerState {
-    cap?: { carpetBoost?: number };
-    carpetBoost?: boolean;
-    vacHigh?: boolean;
-    padWetness?: { disposable?: number, reusable?: number };
-}
+export type PowerState = Pick<RobotState, 'cap' | 'carpetBoost' | 'vacHigh' | 'padWetness'>;
 
 /**
  * Find out which power setting a robot has, if any.

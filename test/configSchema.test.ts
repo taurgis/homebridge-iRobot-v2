@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
+import { parseBinSensors, resolveConfig } from '../src/config';
+import { parseOffAction } from '../src/offAction';
 
 const pluginSchema = JSON.parse(readFileSync(new URL('../config.schema.json', import.meta.url), 'utf8'));
 
@@ -75,3 +77,43 @@ describe('config.schema.json', () => {
         expect(validate(withVersion(1))).toBe(false);
     });
 });
+
+// Hand-written configs leave options out, so a missing option must behave like the default in the schema.
+describe('resolveConfig', () => {
+    const resolved = resolveConfig({ name: 'iRobot', platform: 'iRobot' }) as unknown as Record<string, unknown>;
+
+    // Settings that `resolveConfig` turns into another shape: the schema default is the text the user would write.
+    const readAs: Record<string, (schemaDefault: unknown) => unknown> = {
+        offAction: parseOffAction,
+        bin: parseBinSensors,
+    };
+
+    it.each(
+        Object.entries(pluginSchema.schema.properties as Record<string, { default?: unknown }>)
+            .filter(([, property]) => property.default !== undefined),
+    )('uses the schema default for %s', (key, property) => {
+        const expected = readAs[key] ? readAs[key](property.default) : property.default;
+
+        expect(resolved[key]).toEqual(expected);
+    });
+
+    it('keeps what the user wrote', () => {
+        const config = resolveConfig({ name: 'iRobot', platform: 'iRobot', accessoryType: 'switch', lowBattery: 35, bin: 'motion', offAction: 'stop:none', hideStuckSensor: true });
+
+        expect(config).toMatchObject({ accessoryType: 'switch', lowBattery: 35, bin: ['motion'], hideStuckSensor: true });
+        expect(config.offAction).toEqual({ first: 'stop', second: undefined });
+    });
+
+    it('does not change the config it is given', () => {
+        const raw = { name: 'iRobot', platform: 'iRobot' };
+
+        resolveConfig(raw);
+        expect(raw).toEqual({ name: 'iRobot', platform: 'iRobot' });
+    });
+
+    it('falls back to the default for a value of the wrong kind', () => {
+        expect(resolveConfig({ name: 'iRobot', platform: 'iRobot', accessoryType: 'lamp', lowBattery: 'low' as unknown as number }))
+            .toMatchObject({ accessoryType: 'fan', lowBattery: 20 });
+    });
+});
+

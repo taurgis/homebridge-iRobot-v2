@@ -21,7 +21,7 @@ The robot does not list its rooms over the local connection. The plugin learns t
 `lastCommand`: when the user cleans rooms in the iRobot app, the robot reports that command with its
 `pmap_id`, `user_pmapv_id` and `regions`. When `pmap_id` changes, the plugin saves the map and
 regions in `accessory.context.maps` (kept by Homebridge between runs) and creates the room switches.
-Known regions are updated in place, keeping their old `parameters` when the new command has none.
+`mergeMapUpdate` (a pure function in `src/rooms.ts`, so it is tested without Homebridge) merges the mission into the saved maps without changing its input: it adds an unknown map, updates the map version, replaces a known region (same `region_id` and `type`) or adds a new one, and keeps the old `parameters` when the new command has none.
 So a room switch appears only after that room has been cleaned once from the iRobot app.
 
 ## Room switches

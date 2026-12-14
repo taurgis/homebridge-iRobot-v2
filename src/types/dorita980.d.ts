@@ -28,7 +28,7 @@ declare module '@karlvr/dorita980' {
      * Emitted every time the Robot publish a new message to the mqtt bus.
      * Will print the Full robot state!
      */
-      on(event: 'state', listener: (data: unknown) => void): this;
+      on(event: 'state', listener: (data: import('./robotState').RobotState) => void): this;
       /**
      * @param event
      * @private
@@ -62,8 +62,9 @@ declare module '@karlvr/dorita980' {
       find(): Promise<{ 'ok': null }>;
       evac(): Promise<{ 'ok': null }>;
       train(): Promise<{ 'ok': null }>;
-      setWeek(callback?: (args) => Promise<{ 'ok': null }>): this;
-      setPreferences(callback?: (args) => Promise<{ 'ok': null }>): this;
+      setWeek(schedule: object): Promise<{ 'ok': null }>;
+      /** Change robot preferences, for example `{ padWetness: { disposable: 2, reusable: 2 } }`. */
+      setPreferences(preferences: object): Promise<{ 'ok': null }>;
       setCarpetBoostAuto(): Promise<{ 'ok': null }>;
       setCarpetBoostPerformance(): Promise<{ 'ok': null }>;
       setCarpetBoostEco(): Promise<{ 'ok': null }>;

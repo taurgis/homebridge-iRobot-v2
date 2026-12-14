@@ -1,5 +1,6 @@
 import { execFile } from 'child_process';
-import { Logger, PlatformConfig } from 'homebridge';
+import { Logger } from 'homebridge';
+import type { ResolvedConfig } from './config';
 
 /** The cloud login makes two HTTPS calls; it should never take this long. */
 const CLOUD_LOGIN_TIMEOUT_MS = 60_000;
@@ -40,25 +41,26 @@ function runScript(script: string, args: string[], timeout: number, input?: stri
  *
  * @returns The robots that were found; never rejects because of a single robot
  */
-export async function getRoombas(email: string, password: string, log: Logger, config: PlatformConfig): Promise<Robot[]> {
+export async function getRoombas(config: ResolvedConfig, log: Logger): Promise<Robot[]> {
     let robots: Robot[] = [];
 
     if (config.manualDiscovery) {
         log.info('Using manual discovery as per config');
-        robots = config.roombas || [];
+        // Work on copies: discovery fills in the address and model, and must not change the user's config.
+        robots = config.roombas.map(robot => ({ ...robot }) as Robot);
     } else {
         log.info('Logging into iRobot...');
 
-        const { stdout, stderr } = await runScript('getRoombaCredentials.js', [], CLOUD_LOGIN_TIMEOUT_MS, JSON.stringify({ email, password }));
+        const { stdout, stderr } = await runScript('getRoombaCredentials.js', [], CLOUD_LOGIN_TIMEOUT_MS, JSON.stringify({ email: config.email, password: config.password }));
 
         try {
-            const parsed = JSON.parse(stdout);
+            const parsed: unknown = JSON.parse(stdout);
 
             if (!Array.isArray(parsed)) {
                 throw new Error('Not a list of robots');
             }
 
-            robots = parsed;
+            robots = parsed as Robot[];
 
             // Never log the parsed output: it holds the password of every robot on the account.
             log.debug('iRobot login succeeded, robots found:', robots.length);
@@ -103,10 +105,9 @@ async function configureRobot(robot: Robot, log: Logger): Promise<Robot | undefi
     const robotIP = (await runScript('getRoombaIP.js', [robot.blid], ADDRESS_LOOKUP_TIMEOUT_MS)).stdout;
 
     try {
-        const robotInfo = JSON.parse(robotIP);
+        const { ip, ...robotInfo } = JSON.parse(robotIP) as Robot['info'] & { ip: string, sku: string };
 
-        robot.ip = robotInfo.ip;
-        delete robotInfo.ip;
+        robot.ip = ip;
         robot.model = getModel(robotInfo.sku);
         robot.multiRoom = getMultiRoom(robot.model, robotInfo.cap);
         robot.info = robotInfo;

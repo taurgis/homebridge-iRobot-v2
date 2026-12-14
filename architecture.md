@@ -63,10 +63,12 @@ must remove the old service in code, otherwise users get duplicate tiles. See [[
 what the robot reports (`cap.maps`, `cap.carpetBoost`, `padWetness`); model-number rules are only a
 fallback for old firmware. See [[discovery]], [[cleaning-power]].
 
-**D6. Config defaults live in the schema and in the code.** `config.schema.json` is what the UI
-shows, but users also hand-write `config.json`, so every optional value read in `src/` repeats the
-schema default as a fallback (`??`, not `||`, so that `0` and `false` stay valid choices). See
-[[config]].
+**D6. Config defaults live in the schema and, once, in `resolveConfig`.** `config.schema.json` is
+what the UI shows, but users also hand-write `config.json`, so a missing option must behave like its
+default. `src/config.ts` has one function, `resolveConfig`, that fills in every default (`??`, not
+`||`, so that `0` and `false` stay valid choices) and returns a `ResolvedConfig` without optional
+values. The platform calls it once and the rest of the plugin reads only the result. A test compares
+each default with the schema. See [[config]].
 
 **D7. The mock is a first-class part of the product.** New robot behaviour is added to the mock in
 the same change, and tests drive the mock with the real client library. See [[mock-roomba]].

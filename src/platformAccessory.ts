@@ -1,13 +1,13 @@
 import { Service, PlatformAccessory, CharacteristicValue, WithUUID } from 'homebridge';
 import { iRobotPlatform } from './platform';
-import events from 'events';
-const eventEmitter = new events.EventEmitter();
 
 import { Robot } from './getRoombas';
 import dorita980 from '@karlvr/dorita980';
 import { describeError, ERROR_SMART_MAP } from './errors';
-import { parseOffAction } from './offAction';
-import { isRoomSwitchSubtype, keepKnownRooms, roomKey, roomSwitchSubtype, setRoomActive } from './rooms';
+import type { BinSensor, ResolvedConfig } from './config';
+import type { RoombaContext } from './types/roombaContext';
+import type { CleanMissionStatus, LastCommand, RobotState } from './types/robotState';
+import { isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, roomKey, roomSwitchSubtype, setRoomActive } from './rooms';
 import { CARPET_MODE_NAMES, getPowerKind, getPowerSpeed, PowerKind, speedToCarpetMode, speedToWetness } from './cleaningPower';
 
 /** Values of `cleanMissionStatus.cycle` that mean the robot is working. */
@@ -54,18 +54,17 @@ function shouldTryDifferentCipher(error: Error) {
 /**
  * Which bin-full sensors to show: any of `filter`, `contact` and `motion`.
  *
- * Both settings fall back to their schema defaults, because hand-written configs leave them out.
  * Robots with room support empty their bin themselves, so they get no sensors unless `ignoreMultiRoomBin` is false.
  *
  * @param multiRoom - Whether the robot has room support
  * @param config - The platform config
  */
-export function getBinSensors(multiRoom: boolean, config: { [key: string]: unknown, bin?: string, ignoreMultiRoomBin?: boolean }): string[] {
-    if (multiRoom && (config.ignoreMultiRoomBin ?? true)) {
+export function getBinSensors(multiRoom: boolean, config: Pick<ResolvedConfig, 'bin' | 'ignoreMultiRoomBin'>): BinSensor[] {
+    if (multiRoom && config.ignoreMultiRoomBin) {
         return [];
     }
 
-    return (config.bin ?? 'filter:contact').split(':').filter(Boolean);
+    return config.bin;
 }
 
 /**
@@ -89,15 +88,15 @@ export class iRobotPlatformAccessory {
     private starting = false;
     private cipherIndex = initialCipherIndex(this.device);
 
-    private binConfig: string[] = getBinSensors(this.device.multiRoom, this.platform.config);
+    private binConfig: BinSensor[] = getBinSensors(this.device.multiRoom, this.platform.config);
 
     private roomba!: dorita980.Local;
     private active = false;
-    private lastStatus = { cycle: '', phase: '' };
+    private lastStatus: CleanMissionStatus = { cycle: '', phase: '' };
     private lastError = 0;
     private powerKind: PowerKind | undefined;
     private powerSpeed = 66;
-    private lastCommandStatus = { pmap_id: null };
+    private lastCommandStatus: LastCommand = { pmap_id: null };
     private state = 0;
     private binFull = 0;
     private batteryStatus = { 'low': false, 'percent': 50, 'charging': true };
@@ -106,7 +105,7 @@ export class iRobotPlatformAccessory {
 
     constructor(
         private readonly platform: iRobotPlatform,
-        private readonly accessory: PlatformAccessory,
+        private readonly accessory: PlatformAccessory<RoombaContext>,
         private readonly device: Robot,
     ) {
         this.platform.api.on('shutdown', () => {
@@ -281,7 +280,7 @@ export class iRobotPlatformAccessory {
         }
     }
 
-    async configureRoomba() {
+    configureRoomba() {
         const reconnectTimestamps: number[] = [];
 
 
@@ -369,14 +368,12 @@ export class iRobotPlatformAccessory {
         }
     }
 
-    updateRoombaState(data) {
+    updateRoombaState(data: RobotState) {
         this.logRobotError(data.cleanMissionStatus.error);
         this.refreshMapVersions(data.pmaps);
         this.updatePower(data);
 
         if (data.cleanMissionStatus.cycle !== this.lastStatus.cycle || data.cleanMissionStatus.phase !== this.lastStatus.phase) {
-            eventEmitter.emit('state');
-
             this.platform.log.debug(this.device.name + '\'s mission update:',
                 '\n cleanMissionStatus:', JSON.stringify(data.cleanMissionStatus, null, 2),
                 '\n batPct:', data.batPct,
@@ -411,7 +408,7 @@ export class iRobotPlatformAccessory {
      *
      * @param data - The reported robot state
      */
-    private updatePower(data) {
+    private updatePower(data: RobotState) {
         const kind = getPowerKind(data);
         const speed = getPowerSpeed(data);
 
@@ -542,7 +539,7 @@ export class iRobotPlatformAccessory {
         this.battery.updateCharacteristic(this.platform.Characteristic.ChargingState, this.batteryStatus.charging);
     }
 
-    private updatePlatformAccessoryInternalState(data) {
+    private updatePlatformAccessoryInternalState(data: RobotState) {
         this.lastStatus = data.cleanMissionStatus;
         this.lastCommandStatus = data.lastCommand;
         this.active = this.getHomekitActive(data.cleanMissionStatus);
@@ -555,99 +552,18 @@ export class iRobotPlatformAccessory {
 
         this.stuckStatus = data.cleanMissionStatus.phase === 'stuck';
         this.batteryStatus.charging = data.cleanMissionStatus.phase === 'charge';
-        this.batteryStatus.low = !this.batteryStatus.charging && data.batPct < (this.platform.config.lowBattery ?? 20);
+        this.batteryStatus.low = !this.batteryStatus.charging && data.batPct < this.platform.config.lowBattery;
         this.batteryStatus.percent = data.batPct;
     }
 
-    updateMap(lastCommand: {
-        pmap_id: never, regions: [{
-            parameters: object,
-            region_id?: string,
-            type?: string,
-        }],
-        user_pmapv_id: never,
-    }) {
-        if (this.accessory.context.maps !== undefined) {
-            let currentMap: {
-                regions: [{ region_id?: string, parameters: object, type?: string }],
-                user_pmapv_id: string,
-            } | null = null;
+    /** Save what the last mission tells us about the maps and rooms, then rebuild the room switches. */
+    updateMap(lastCommand: LastCommand) {
+        this.platform.log.info('Updating the saved map and rooms of', this.device.name, '(map', lastCommand.pmap_id, ')');
 
-            for (const map of this.accessory.context.maps) {
-                if (map.pmap_id === lastCommand.pmap_id) {
-                    currentMap = map;
-                }
-            }
+        this.accessory.context.maps = mergeMapUpdate(this.accessory.context.maps, lastCommand);
 
-            if (currentMap) {
-                //update the user_pmapv_id if necessary
-                this.platform.log.debug('Comparing user_pmapv_id:', lastCommand.user_pmapv_id, 'with', currentMap.user_pmapv_id);
-                if (lastCommand.user_pmapv_id !== currentMap.user_pmapv_id) {
-                    this.platform.log.info('Updating user_pmapv_id for roomba since the map was updated since last time:', this.device.name, '(', lastCommand.user_pmapv_id, ')');
-
-                    currentMap.user_pmapv_id = lastCommand.user_pmapv_id;
-                }
-
-                for (const region of lastCommand.regions) {
-                    let exists = false;
-
-                    for (const region_ of currentMap.regions) {
-                        if ((region_.region_id === region.region_id) && (region_.type === region.type)) {
-                            const regionIndex = currentMap.regions.indexOf(region_);
-
-                            this.platform.log.info('Updating existing region for roomba.', this.device.name, '(', region.region_id, ', ', region.type, ')');
-
-                            // If the current region has parameters, but the new one doesn't, keep the old parameters
-                            if (region_.parameters && !region.parameters) {
-                                region.parameters = region_.parameters;
-
-                                this.platform.log.debug('Keeping old parameters for region', region.region_id);
-                            }
-
-                            currentMap.regions[regionIndex] = region;
-
-                            exists = true;
-                        }
-                    }
-
-                    if (!exists) {
-                        this.platform.log.info('Adding new region for roomba:', this.device.name, '\n', region);
-                        currentMap.regions.push(region);
-                    }
-                }
-
-                this.platform.log.debug(this.device.name + '\'s map update:',
-                    '\n map:', JSON.stringify(this.accessory.context.maps));
-                this.platform.log.info('Updating Homekit Rooms for Roomba:', this.device.name);
-                this.updateRooms();
-            } else {
-                this.platform.log.info('Creating new map for roomba:', this.device.name);
-
-                this.accessory.context.maps.push({
-                    'pmap_id': lastCommand.pmap_id,
-                    'regions': lastCommand.regions,
-                    'user_pmapv_id': lastCommand.user_pmapv_id,
-                });
-
-                this.platform.log.debug(this.device.name + '\'s map update:',
-                    '\n map:', JSON.stringify(this.accessory.context.maps));
-                this.platform.log.debug('Updating Homekit Rooms for Roomba:', this.device.name);
-                this.updateRooms();
-            }
-        } else {
-            this.platform.log.info('Creating new map for roomba:', this.device.name);
-            this.accessory.context.maps = [{
-                'pmap_id': lastCommand.pmap_id,
-                'regions': lastCommand.regions,
-                'user_pmapv_id': lastCommand.user_pmapv_id,
-            }];
-
-            this.platform.log.debug(this.device.name + '\'s map create:',
-                '\n map:', JSON.stringify(this.accessory.context.maps));
-
-            this.platform.log.info('Updating Homekit Rooms for Roomba:', this.device.name);
-            this.updateRooms();
-        }
+        this.platform.log.debug(this.device.name + '\'s saved maps:', JSON.stringify(this.accessory.context.maps));
+        this.updateRooms();
     }
 
     /**
@@ -660,11 +576,15 @@ export class iRobotPlatformAccessory {
         const context = this.accessory.context;
         const wantedSubtypes = new Set<string>();
 
-        const selectedBefore: string[] = context.activeRooms ?? [];
+        const maps = context.maps ?? [];
+        const selectedBefore = context.activeRooms ?? [];
 
-        context.activeRooms = keepKnownRooms(selectedBefore, context.maps, context.activeMap);
+        context.activeRooms = keepKnownRooms(selectedBefore, maps, context.activeMap);
 
-        context.maps.forEach((map: { pmap_id: string, regions: { region_id?: string, type?: string }[] }, index: number) => {
+        // Read the list when a handler runs, not now: it is the same list for as long as no map update replaces it.
+        const selectedRooms = (): string[] => context.activeRooms ??= [];
+
+        maps.forEach((map, index) => {
             for (const region of map.regions) {
                 const subtype = roomSwitchSubtype(index, region.region_id, region.type);
                 const name = `Map ${index} Room ${region.region_id} ${region.type}`;
@@ -681,14 +601,14 @@ export class iRobotPlatformAccessory {
                         if (activate) {
                             context.activeMap = index;
                         }
-                        setRoomActive(context.activeRooms, key, activate as boolean);
-                        this.setRoomMode(context.activeRooms.length > 0);
+                        setRoomActive(selectedRooms(), key, activate as boolean);
+                        this.setRoomMode(selectedRooms().length > 0);
 
                         this.platform.log.info(
                             `${activate ? 'Selecting' : 'Unselecting'} room ${region.region_id} (${region.type}) of map ${index} (${map.pmap_id}) on ${this.device.name}`,
                         );
                     })
-                    .onGet(() => context.activeMap === index && context.activeRooms.includes(roomKey(region.region_id, region.type)));
+                    .onGet(() => context.activeMap === index && selectedRooms().includes(roomKey(region.region_id, region.type)));
             }
         });
 
@@ -700,7 +620,7 @@ export class iRobotPlatformAccessory {
         }
 
         // Every selected room is gone from the map: there is nothing left to clean room by room.
-        if (selectedBefore.length > 0 && context.activeRooms.length === 0) {
+        if (selectedBefore.length > 0 && selectedRooms().length === 0) {
             this.setRoomMode(false);
         }
     }
@@ -712,17 +632,17 @@ export class iRobotPlatformAccessory {
      * which covers every model family: i, j, s and Braava report `clean`, the 600 and 900 series report `quick`.
      * A `status` setting of the form `key:value` or `inverted:key:value` overrides this.
      */
-    getHomekitActive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        if (this.platform.config.status === undefined || this.platform.config.status === 'auto') {
-            return CLEANING_CYCLES.includes(cleanMissionStatus.cycle as string);
+    getHomekitActive(cleanMissionStatus: CleanMissionStatus): boolean {
+        if (this.platform.config.status === 'auto') {
+            return CLEANING_CYCLES.includes(cleanMissionStatus.cycle);
         }
 
         return this.matchesStatus(this.platform.config.status, cleanMissionStatus);
     }
 
-    getEveInactive(cleanMissionStatus: { [x: string]: string | boolean }): boolean {
-        if (this.platform.config.eveStatus === undefined || this.platform.config.eveStatus === 'auto') {
-            return !CLEANING_CYCLES.includes(cleanMissionStatus.cycle as string);
+    getEveInactive(cleanMissionStatus: CleanMissionStatus): boolean {
+        if (this.platform.config.eveStatus === 'auto') {
+            return !CLEANING_CYCLES.includes(cleanMissionStatus.cycle);
         }
 
         return this.matchesStatus(this.platform.config.eveStatus, cleanMissionStatus);
@@ -734,7 +654,7 @@ export class iRobotPlatformAccessory {
      * The setting is `true` or `false` (also as the text "true" or "false", which is what the settings form writes),
      * `key:value` (the mission status has this value) or `inverted:key:value` (it does not).
      */
-    private matchesStatus(setting: string | boolean, cleanMissionStatus: { [x: string]: string | boolean }): boolean {
+    private matchesStatus(setting: string | boolean, cleanMissionStatus: CleanMissionStatus): boolean {
         if (typeof setting === 'boolean') {
             return setting;
         }
@@ -860,7 +780,7 @@ export class iRobotPlatformAccessory {
      */
     async set(value: CharacteristicValue) {
         if (this.connected) {
-            const offAction = parseOffAction(this.platform.config.offAction);
+            const offAction = this.platform.config.offAction;
             const offText = offAction.first + (offAction.second ? ' and ' + offAction.second : '');
 
             try {
@@ -874,17 +794,7 @@ export class iRobotPlatformAccessory {
                     this.starting = true;
 
                     //give scenes a chance to run
-                    setTimeout(async () => {
-                        try {
-                            await this.startCleaning();
-                        } catch (err) {
-                            this.platform.log.warn('Error Setting', this.device.name, 'To Clean');
-                            this.platform.log.error(String(err));
-                        } finally {
-                            // Always allow the next start, also when the robot refused this one.
-                            this.starting = false;
-                        }
-                    }, this.device.multiRoom ? 1000 : 0);
+                    setTimeout(() => void this.startCleaningSafely(), this.device.multiRoom ? 1000 : 0);
                 } else {
                     await this.roomba[offAction.first]();
 
@@ -893,15 +803,7 @@ export class iRobotPlatformAccessory {
                     const second = offAction.second;
 
                     if (second) {
-                        setTimeout(async () => {
-                            this.platform.log.info('Executing second action:', second);
-
-                            try {
-                                await this.roomba[second]();
-                            } catch (err) {
-                                this.platform.log.error('Could not', second, this.device.name, String(err));
-                            }
-                        }, 5000);
+                        setTimeout(() => void this.runSecondOffAction(second), 5000);
                     }
 
                     this.starting = false;
@@ -912,6 +814,30 @@ export class iRobotPlatformAccessory {
                 this.platform.log.error(String(err));
                 this.starting = false;
             }
+        }
+    }
+
+    /** Start cleaning after the delay. Errors are logged here, because nobody awaits this call. */
+    private async startCleaningSafely() {
+        try {
+            await this.startCleaning();
+        } catch (err) {
+            this.platform.log.warn('Error Setting', this.device.name, 'To Clean');
+            this.platform.log.error(String(err));
+        } finally {
+            // Always allow the next start, also when the robot refused this one.
+            this.starting = false;
+        }
+    }
+
+    /** Send the second command of the off action (for example `dock`). Errors are logged here, because nobody awaits this call. */
+    private async runSecondOffAction(second: 'dock' | 'find') {
+        this.platform.log.info('Executing second action:', second);
+
+        try {
+            await this.roomba[second]();
+        } catch (err) {
+            this.platform.log.error('Could not', second, this.device.name, String(err));
         }
     }
 
@@ -931,7 +857,7 @@ export class iRobotPlatformAccessory {
             return;
         }
 
-        const map = this.accessory.context.maps?.[this.accessory.context.activeMap];
+        const map = this.accessory.context.activeMap === undefined ? undefined : this.accessory.context.maps?.[this.accessory.context.activeMap];
         const activeRooms: string[] = this.accessory.context.activeRooms ?? [];
 
         if (!map || activeRooms.length === 0) {

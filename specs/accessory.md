@@ -5,7 +5,7 @@ title: Accessory — one robot in HomeKit (services, state, commands, connection
 status: active
 parent: architecture
 depends-on: [cleaning-power, errors, rooms, config]
-tags: [src/platformAccessory.ts, src/offAction.ts, test/accessory.test.ts, test/plugin.test.ts, test/offAction.test.ts]
+tags: [src/platformAccessory.ts, src/offAction.ts, src/types/robotState.ts, src/types/roombaContext.ts, src/types/dorita980.d.ts, test/accessory.test.ts, test/plugin.test.ts, test/offAction.test.ts]
 ---
 
 # Accessory

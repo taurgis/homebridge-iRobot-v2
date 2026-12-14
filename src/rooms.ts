@@ -1,3 +1,5 @@
+import type { LastCommand, SavedMap } from './types/robotState';
+
 /**
  * Room switches: which rooms are selected for the next room-by-room clean.
  *
@@ -42,9 +44,7 @@ export function isRoomSwitchSubtype(subtype: string | undefined): boolean {
 }
 
 /** The minimum a saved map needs for this module: the rooms (regions) it holds. */
-export interface MapWithRegions {
-    regions: { region_id?: string, type?: string }[];
-}
+export type MapWithRegions = Pick<SavedMap, 'regions'>;
 
 /**
  * Keep only the selected rooms that still exist on the active map.
@@ -67,4 +67,50 @@ export function keepKnownRooms(activeRooms: string[], maps: MapWithRegions[], ac
     const known = new Set(map.regions.map(region => roomKey(region.region_id, region.type)));
 
     return activeRooms.filter(key => known.has(key));
+}
+
+/**
+ * Add what a mission tells us about a map to the saved maps.
+ *
+ * The robot does not list its rooms. The plugin learns them from `lastCommand`, the last mission that was started,
+ * which holds the map id (`pmap_id`), its version and the rooms of that mission. This function merges one such
+ * mission into the saved maps:
+ * - a map that is not saved yet is added;
+ * - for a saved map, the version is updated, a known room (same `region_id` and `type`) is replaced, and a new room is added;
+ * - a room that comes without `parameters` keeps the parameters it had before.
+ *
+ * The input is not changed.
+ *
+ * @param maps - The saved maps, or `undefined` when none is saved yet
+ * @param lastCommand - The `lastCommand` of the robot state; it must have a `pmap_id`
+ *
+ * @returns The new list of saved maps
+ */
+export function mergeMapUpdate(maps: SavedMap[] | undefined, lastCommand: LastCommand): SavedMap[] {
+    const saved = maps ?? [];
+    const regions = lastCommand.regions ?? [];
+    const mapIndex = saved.findIndex(map => map.pmap_id === lastCommand.pmap_id);
+
+    if (mapIndex === -1) {
+        return [...saved, { pmap_id: lastCommand.pmap_id as string, user_pmapv_id: lastCommand.user_pmapv_id as string, regions: [...regions] }];
+    }
+
+    const known = saved[mapIndex];
+    const mergedRegions = [...known.regions];
+
+    for (const region of regions) {
+        const regionIndex = mergedRegions.findIndex(old => old.region_id === region.region_id && old.type === region.type);
+
+        if (regionIndex === -1) {
+            mergedRegions.push(region);
+        } else {
+            const old = mergedRegions[regionIndex];
+
+            mergedRegions[regionIndex] = old.parameters && !region.parameters ? { ...region, parameters: old.parameters } : region;
+        }
+    }
+
+    const merged: SavedMap = { ...known, user_pmapv_id: lastCommand.user_pmapv_id ?? known.user_pmapv_id, regions: mergedRegions };
+
+    return saved.map((map, index) => (index === mapIndex ? merged : map));
 }

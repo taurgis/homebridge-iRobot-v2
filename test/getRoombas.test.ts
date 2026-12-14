@@ -16,6 +16,7 @@ vi.mock('child_process', () => ({
 }));
 
 import { getRoombas } from '../src/getRoombas';
+import { resolveConfig } from '../src/config';
 
 const log = {
     info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(),
@@ -38,9 +39,9 @@ describe('getRoombas', () => {
         ['R980040', '980', false],
     ])('resolves model and multi-room for sku %s', async (sku, model, multiRoom) => {
         spawnSync.mockReturnValue(ipResponse(sku));
-        const config = { manualDiscovery: true, roombas: [{ ...robot }] } as unknown as PlatformConfig;
+        const config = { name: 'iRobot', manualDiscovery: true, roombas: [{ ...robot }] } as never;
 
-        const [result] = await getRoombas('', '', log, config);
+        const [result] = await getRoombas(resolveConfig(config), log);
 
         expect(result.ip).toBe('10.0.0.5');
         expect(result.model).toBe(model);
@@ -48,17 +49,17 @@ describe('getRoombas', () => {
     });
 
     it('skips robots with missing credentials', async () => {
-        const config = { manualDiscovery: true, roombas: [{ name: 'Roomba', autoConfig: true }] } as unknown as PlatformConfig;
+        const config = { name: 'iRobot', manualDiscovery: true, roombas: [{ name: 'Roomba', autoConfig: true }] } as never;
 
-        expect(await getRoombas('', '', log, config)).toEqual([]);
+        expect(await getRoombas(resolveConfig(config), log)).toEqual([]);
         expect(spawnSync).not.toHaveBeenCalled();
     });
 
     it('drops unreachable robots', async () => {
         spawnSync.mockReturnValue({ stdout: Buffer.from('not json') });
-        const config = { manualDiscovery: true, roombas: [{ ...robot }] } as unknown as PlatformConfig;
+        const config = { name: 'iRobot', manualDiscovery: true, roombas: [{ ...robot }] } as never;
 
-        expect(await getRoombas('', '', log, config)).toEqual([]);
+        expect(await getRoombas(resolveConfig(config), log)).toEqual([]);
         expect(log.warn).toHaveBeenCalled();
     });
 
@@ -66,7 +67,7 @@ describe('getRoombas', () => {
         const manual = { name: 'Roomba', blid: 'abc', password: 'pw', autoConfig: false, ip: '10.0.0.9', model: 'i7', multiRoom: true };
         const config = { manualDiscovery: true, roombas: [manual] } as unknown as PlatformConfig;
 
-        const [result] = await getRoombas('', '', log, config);
+        const [result] = await getRoombas(resolveConfig(config), log);
 
         expect(spawnSync).not.toHaveBeenCalled();
         expect(result.ip).toBe('10.0.0.9');
@@ -77,7 +78,7 @@ describe('getRoombas', () => {
         spawnSync.mockReturnValue(ipResponse('i715020'));
         const config = { manualDiscovery: true, roombas: [{ ...robot, autoConfig: false }] } as unknown as PlatformConfig;
 
-        const [result] = await getRoombas('', '', log, config);
+        const [result] = await getRoombas(resolveConfig(config), log);
 
         expect(spawnSync).toHaveBeenCalled();
         expect(result.ip).toBe('10.0.0.5');
@@ -87,9 +88,9 @@ describe('getRoombas', () => {
         spawnSync
             .mockReturnValueOnce({ stdout: Buffer.from(JSON.stringify([{ name: 'Roomba', blid: 'abc', password: 'secret-pw', autoConfig: true }])) })
             .mockReturnValue(ipResponse('i715020'));
-        const config = {} as unknown as PlatformConfig;
+        const config = { name: 'iRobot' } as never;
 
-        await getRoombas('me', 'pw', log, config);
+        await getRoombas(resolveConfig({ name: 'iRobot', email: 'me', password: 'pw' }), log);
 
         const logged = JSON.stringify([
             ...(log.debug as ReturnType<typeof vi.fn>).mock.calls,
@@ -103,7 +104,7 @@ describe('getRoombas', () => {
     it('sends the iRobot e-mail and password on stdin, never as command line arguments', async () => {
         spawnSync.mockReturnValue({ stdout: Buffer.from('[]') });
 
-        await getRoombas('me@example.com', 'cloud-pw', log, {} as unknown as PlatformConfig);
+        await getRoombas(resolveConfig({ name: 'iRobot', email: 'me@example.com', password: 'cloud-pw' }), log);
 
         const [, args] = spawnSync.mock.calls[0];
 
@@ -115,20 +116,20 @@ describe('getRoombas', () => {
     it('shows the login script error output instead of an empty message', async () => {
         spawnSync.mockReturnValue({ stdout: Buffer.from(''), stderr: Buffer.from('Authentication error. Check your credentials.') });
 
-        expect(await getRoombas('me', 'pw', log, {} as unknown as PlatformConfig)).toEqual([]);
+        expect(await getRoombas(resolveConfig({ name: 'iRobot', email: 'me', password: 'pw' }), log)).toEqual([]);
         expect((log.error as ReturnType<typeof vi.fn>).mock.calls.flat().join(' ')).toContain('Authentication error');
     });
 
     it('survives a script that could not start or was stopped', async () => {
         spawnSync.mockReturnValue({ stdout: null, stderr: null, error: new Error('ETIMEDOUT') });
 
-        expect(await getRoombas('me', 'pw', log, {} as unknown as PlatformConfig)).toEqual([]);
+        expect(await getRoombas(resolveConfig({ name: 'iRobot', email: 'me', password: 'pw' }), log)).toEqual([]);
         expect(log.error).toHaveBeenCalled();
     });
 
     it('runs the scripts with the Node that runs Homebridge and gives them a time limit', async () => {
         spawnSync.mockReturnValue(ipResponse('i715020'));
-        await getRoombas('', '', log, { manualDiscovery: true, roombas: [{ ...robot }] } as unknown as PlatformConfig);
+        await getRoombas(resolveConfig({ name: 'iRobot', manualDiscovery: true, roombas: [{ ...robot }] } as never), log);
 
         const [command, args, options] = spawnSync.mock.calls[0];
 
@@ -141,7 +142,7 @@ describe('getRoombas', () => {
         spawnSync.mockReturnValue(ipResponse('i715020'));
         const config = { manualDiscovery: true, roombas: [{ ...robot, name: 'A', blid: 'a' }, { ...robot, name: 'B', blid: 'b' }] } as unknown as PlatformConfig;
 
-        const pending = getRoombas('', '', log, config);
+        const pending = getRoombas(resolveConfig(config), log);
 
         // Both scripts are already started while neither has answered yet.
         expect(spawnSync).toHaveBeenCalledTimes(2);
@@ -151,7 +152,7 @@ describe('getRoombas', () => {
     it('treats a login answer that is not a list as a failed login', async () => {
         spawnSync.mockReturnValue({ stdout: Buffer.from('null') });
 
-        expect(await getRoombas('me', 'pw', log, {} as unknown as PlatformConfig)).toEqual([]);
+        expect(await getRoombas(resolveConfig({ name: 'iRobot', email: 'me', password: 'pw' }), log)).toEqual([]);
         expect(log.error).toHaveBeenCalled();
     });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, roomSwitchSubtype } from '../src/rooms';
+import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, roomSwitchSubtype } from '../src/rooms';
 
 describe('room selection', () => {
     it('adds a room once', () => {
@@ -44,5 +44,47 @@ describe('room switch identity and selection', () => {
         expect(keepKnownRooms(['2:rid', '9:rid'], maps, 0)).toEqual(['2:rid']);
         expect(keepKnownRooms(['2:rid'], maps, 3)).toEqual([]);
         expect(keepKnownRooms(['2:rid'], maps, undefined)).toEqual([]);
+    });
+});
+
+describe('merging a mission into the saved maps', () => {
+    const saved = [{ pmap_id: 'A', user_pmapv_id: 'v1', regions: [{ region_id: '1', type: 'rid', parameters: { noAutoPasses: true } }] }];
+
+    it('saves the first map', () => {
+        const maps = mergeMapUpdate(undefined, { pmap_id: 'A', user_pmapv_id: 'v1', regions: [{ region_id: '1', type: 'rid' }] });
+
+        expect(maps).toEqual([{ pmap_id: 'A', user_pmapv_id: 'v1', regions: [{ region_id: '1', type: 'rid' }] }]);
+    });
+
+    it('adds a map that is not saved yet and keeps the others', () => {
+        const maps = mergeMapUpdate(saved, { pmap_id: 'B', user_pmapv_id: 'w1', regions: [{ region_id: '5', type: 'zid' }] });
+
+        expect(maps.map(map => map.pmap_id)).toEqual(['A', 'B']);
+    });
+
+    it('updates the version, adds new rooms and keeps old parameters', () => {
+        const maps = mergeMapUpdate(saved, { pmap_id: 'A', user_pmapv_id: 'v2', regions: [{ region_id: '1', type: 'rid' }, { region_id: '2', type: 'rid' }] });
+
+        expect(maps[0].user_pmapv_id).toBe('v2');
+        expect(maps[0].regions).toEqual([{ region_id: '1', type: 'rid', parameters: { noAutoPasses: true } }, { region_id: '2', type: 'rid' }]);
+    });
+
+    it('replaces the parameters of a room when the new mission has some', () => {
+        const maps = mergeMapUpdate(saved, { pmap_id: 'A', user_pmapv_id: 'v1', regions: [{ region_id: '1', type: 'rid', parameters: { twoPass: true } }] });
+
+        expect(maps[0].regions[0].parameters).toEqual({ twoPass: true });
+    });
+
+    it('tells a room from a zone with the same id', () => {
+        const maps = mergeMapUpdate(saved, { pmap_id: 'A', user_pmapv_id: 'v1', regions: [{ region_id: '1', type: 'zid' }] });
+
+        expect(maps[0].regions).toHaveLength(2);
+    });
+
+    it('does not change the saved maps it is given', () => {
+        const before = JSON.stringify(saved);
+
+        mergeMapUpdate(saved, { pmap_id: 'A', user_pmapv_id: 'v2', regions: [{ region_id: '9', type: 'rid' }] });
+        expect(JSON.stringify(saved)).toBe(before);
     });
 });
