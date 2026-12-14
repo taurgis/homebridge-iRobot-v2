@@ -75,10 +75,6 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
 
                 new iRobotPlatformAccessory(this, existingAccessory, device);
             } else {
-                if (device.ip === 'undefined') {
-                    return;
-                }
-
                 // the Roomba does not yet exist, so we need to create it
                 this.log.info('Adding new accessory:', device.name);
 

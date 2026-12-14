@@ -51,4 +51,42 @@ describe('getRoombas', () => {
         expect(getRoombas('', '', log, config)).toEqual([]);
         expect(log.warn).toHaveBeenCalled();
     });
+
+    it('uses the address and model from the config when autoConfig is off', () => {
+        const manual = { name: 'Roomba', blid: 'abc', password: 'pw', autoConfig: false, ip: '10.0.0.9', model: 'i7', multiRoom: true };
+        const config = { manualDiscovery: true, roombas: [manual] } as unknown as PlatformConfig;
+
+        const [result] = getRoombas('', '', log, config);
+
+        expect(spawnSync).not.toHaveBeenCalled();
+        expect(result.ip).toBe('10.0.0.9');
+        expect(result.multiRoom).toBe(true);
+    });
+
+    it('still looks the robot up when autoConfig is off but the address is missing', () => {
+        spawnSync.mockReturnValue(ipResponse('i715020'));
+        const config = { manualDiscovery: true, roombas: [{ ...robot, autoConfig: false }] } as unknown as PlatformConfig;
+
+        const [result] = getRoombas('', '', log, config);
+
+        expect(spawnSync).toHaveBeenCalled();
+        expect(result.ip).toBe('10.0.0.5');
+    });
+
+    it('does not log the robot passwords from the cloud login', () => {
+        spawnSync
+            .mockReturnValueOnce({ stdout: Buffer.from(JSON.stringify([{ name: 'Roomba', blid: 'abc', password: 'secret-pw', autoConfig: true }])) })
+            .mockReturnValue(ipResponse('i715020'));
+        const config = {} as unknown as PlatformConfig;
+
+        getRoombas('me', 'pw', log, config);
+
+        const logged = JSON.stringify([
+            ...(log.debug as ReturnType<typeof vi.fn>).mock.calls,
+            ...(log.info as ReturnType<typeof vi.fn>).mock.calls,
+            ...(log.error as ReturnType<typeof vi.fn>).mock.calls,
+        ]);
+
+        expect(logged).not.toContain('secret-pw');
+    });
 });
