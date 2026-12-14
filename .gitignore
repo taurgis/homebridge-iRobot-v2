@@ -122,3 +122,4 @@ dist
 # ThinkRail task-specs, PR drafts and review scratch (see AGENTS.md)
 .thinkrail/
 .claude/settings.local.json
+docker/*.tgz

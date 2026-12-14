@@ -1,10 +1,11 @@
 # Local test environment: Homebridge + a simulated Roomba (+ optional Home Assistant).
 #
-#   npm run build && npm pack --pack-destination docker/ && mv docker/homebridge-irobot-v2-*.tgz docker/homebridge-irobot-v2.tgz
-#   docker compose up --build
-#   docker compose --profile homeassistant up --build   # also start Home Assistant
+#   npm run docker:up                                   # build + pack the plugin, start mock + Homebridge
+#   npm run test:e2e                                    # switch the robot on/off through Homebridge
+#   docker compose --profile homeassistant up -d        # also start Home Assistant
+#   npm run docker:down
 #
-# Homebridge UI: http://localhost:8581 (admin / admin). HomeKit pin: 031-45-154.
+# Homebridge UI: http://localhost:8581. HomeKit pin: 134-52-871. See CONTRIBUTING.md.
 # The bridge network is used (not host networking) so this works on Docker Desktop too; the mock answers the plugin's
 # UDP discovery broadcast on the shared network. Home Assistant can verify the mock via its built-in "iRobot Roomba"
 # integration (host 172.28.0.10, BLID MOCKBLID0001, password mock-password). HomeKit pairing from Home Assistant needs
@@ -20,6 +21,11 @@ services:
       MOCK_ROOMBA_IP: 172.28.0.10
       # Real milliseconds per simulated minute of robot time.
       MOCK_ROOMBA_TICK_MS: "2000"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8883'"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
     networks:
       roomba:
         ipv4_address: 172.28.0.10
@@ -27,12 +33,13 @@ services:
   homebridge:
     image: homebridge/homebridge:latest
     depends_on:
-      - mock-roomba
+      mock-roomba:
+        condition: service_healthy
     ports:
       - "8581:8581"
       - "51826:51826"
     volumes:
-      - ./docker/homebridge/config.json:/homebridge/config.json
+      - ./docker/homebridge:/seed:ro
       - ./docker/homebridge/startup.sh:/homebridge/startup.sh
       - ./docker/homebridge-irobot-v2.tgz:/plugin/homebridge-irobot-v2.tgz:ro
       - homebridge-data:/homebridge

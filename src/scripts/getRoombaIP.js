@@ -11,7 +11,7 @@ if(!process.argv[2]){
 }
 
 const blid = process.argv[2];
-const attempt = process.argv[3] || 1
+const attempt = parseInt(process.argv[3], 10) || 1
 
 if(attempt>5){
 console.log('No Roomba Found With Blid:', blid);
@@ -41,7 +41,7 @@ function getRobotIP () {
 
   server.on('listening', () => {
     setTimeout(()=>{
-      console.log(child_process.execFileSync(__dirname + '/getRoombaIP.js', [blid, attempt+1]).toString());
+      console.log(child_process.execFileSync(__dirname + '/getRoombaIP.js', [blid, String(attempt + 1)]).toString());
       process.exit(0);
     }, 5000);
   });
