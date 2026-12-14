@@ -1,5 +1,8 @@
 import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, Service, Characteristic } from 'homebridge';
 
+import { resolveConfig, ResolvedConfig } from './config';
+import type { RoombaContext } from './types/roombaContext';
+
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import { iRobotPlatformAccessory } from './platformAccessory';
 import { getRoombas, Robot, toCachedRobot } from './getRoombas';
@@ -10,18 +13,24 @@ import { getRoombas, Robot, toCachedRobot } from './getRoombas';
  * This class is the main constructor for the iRobot Homebridge plugin.
  */
 export class iRobotPlatform implements DynamicPlatformPlugin {
-    public readonly Service: typeof Service = this.api.hap.Service;
-    public readonly Characteristic: typeof Characteristic = this.api.hap.Characteristic;
+    public readonly Service: typeof Service;
+    public readonly Characteristic: typeof Characteristic;
 
+    /** The settings with every default applied (see `config.ts`). */
+    public readonly config: ResolvedConfig;
 
-    // this is used to track restored cached accessories
-    public readonly accessories: PlatformAccessory[] = [];
+    /** Accessories that Homebridge restored from its cache, waiting to be matched with a discovered robot. */
+    public readonly accessories: PlatformAccessory<RoombaContext>[] = [];
 
     constructor(
-    public readonly log: Logger,
-    public readonly config: PlatformConfig,
-    public readonly api: API,
+        public readonly log: Logger,
+        rawConfig: PlatformConfig,
+        public readonly api: API,
     ) {
+        this.Service = api.hap.Service;
+        this.Characteristic = api.hap.Characteristic;
+        this.config = resolveConfig(rawConfig);
+
         this.log.debug('Finished initializing platform:', this.config.name);
 
         this.api.on('didFinishLaunching', () => {
@@ -35,7 +44,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
    * This function is invoked when homebridge restores cached accessories from disk at startup.
    * It should be used to setup event handlers for characteristics and update respective values.
    */
-    configureAccessory(accessory: PlatformAccessory) {
+    configureAccessory(accessory: PlatformAccessory<RoombaContext>) {
         this.log.info('Loading accessory from cache:', accessory.displayName);
 
         // add the restored accessory to the accessories cache so we can track if it has already been registered
@@ -52,7 +61,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
             return;
         }
 
-        const roombas = await getRoombas(this.config.email, this.config.password, this.log, this.config);
+        const roombas = await getRoombas(this.config, this.log);
 
         // loop over the discovered devices and register each one if it has not already been registered
         for (const device of roombas) {
@@ -95,7 +104,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
             this.log.info('Adding new accessory:', device.name);
 
             // create a new accessory
-            const accessory = new this.api.platformAccessory(device.name, uuid);
+            const accessory = new this.api.platformAccessory<RoombaContext>(device.name, uuid);
 
             accessory.context.device = toCachedRobot(device);
 

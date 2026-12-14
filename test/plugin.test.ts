@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { resolveConfig } from '../src/config';
 import { describeError, ERROR_SMART_MAP } from '../src/errors';
 import { getModel, getMultiRoom } from '../src/getRoombas';
 import { iRobotPlatformAccessory } from '../src/platformAccessory';
@@ -16,7 +17,7 @@ function accessoryWith(config: object, maps?: object[]) {
     const proto = iRobotPlatformAccessory.prototype as unknown as Internals;
     const self = {
         matchesStatus: proto.matchesStatus,
-        platform: { config, log },
+        platform: { config: resolveConfig({ name: 'iRobot', ...config }), log },
         device: { name: 'Roomba' },
         accessory: { context: { maps } },
         lastError: 0,

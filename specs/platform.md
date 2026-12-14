@@ -5,7 +5,7 @@ title: Platform — registration, cached accessories and accessory lifecycle
 status: active
 parent: architecture
 depends-on: [discovery, accessory]
-tags: [src/index.ts, src/platform.ts, src/settings.ts, test/platform.test.ts]
+tags: [src/index.ts, src/platform.ts, src/settings.ts, src/config.ts, test/platform.test.ts]
 ---
 
 # Platform

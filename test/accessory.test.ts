@@ -20,12 +20,15 @@ vi.mock('@karlvr/dorita980', async () => {
 });
 
 import { Accessory, Characteristic, Service, uuid } from 'hap-nodejs';
+import { resolveConfig } from '../src/config';
 import { getBinSensors, initialCipherIndex, iRobotPlatformAccessory } from '../src/platformAccessory';
 
 type Internals = {
     configureRoomba(): Promise<void>;
     set(value: unknown): Promise<void>;
     startCleaning(): Promise<void>;
+    startCleaningSafely(): Promise<void>;
+    runSecondOffAction(second: string): Promise<void>;
     updatePlatformAccessoryInternalState(data: object): void;
     getMainService(): unknown;
     removeCachedSlider(): void;
@@ -53,7 +56,7 @@ function fakeAccessory(overrides: Record<string, unknown> = {}) {
         find: vi.fn().mockResolvedValue({}),
     };
     const self = {
-        platform: { config: {}, log },
+        platform: { config: resolveConfig({ name: 'iRobot' }), log },
         device: { name: 'Roomba', blid: 'MOCKBLID0001', password: 'mock-password', ip: '127.0.0.1', info: { sku: 'i715020' }, multiRoom: false },
         accessory: { context: {} as Record<string, unknown> },
         connected: true,
@@ -63,6 +66,8 @@ function fakeAccessory(overrides: Record<string, unknown> = {}) {
         roomba,
         batteryStatus: { low: false, percent: 50, charging: true },
         startCleaning: proto.startCleaning,
+        startCleaningSafely: proto.startCleaningSafely,
+        runSecondOffAction: proto.runSecondOffAction,
         updateRoombaState: vi.fn(),
         ...overrides,
     };
@@ -119,7 +124,7 @@ describe('battery', () => {
 
     function lowFor(config: object, phase: string, batPct: number) {
         const self = {
-            platform: { config },
+            platform: { config: resolveConfig({ name: 'iRobot', ...config }) },
             batteryStatus: { low: false, percent: 0, charging: false },
             getHomekitActive: () => false,
             getEveInactive: () => true,
@@ -230,7 +235,7 @@ describe('turning off', () => {
     it('sends no second command for an offAction that ends in none', async () => {
         const { self, roomba } = fakeAccessory();
 
-        self.platform.config = { offAction: 'stop:none' };
+        self.platform.config = resolveConfig({ name: 'iRobot', offAction: 'stop:none' });
         await proto.set.call(self, 0);
         await vi.runAllTimersAsync();
 
@@ -253,15 +258,17 @@ describe('turning off', () => {
 });
 
 describe('bin sensors', () => {
+    const sensors = (multiRoom: boolean, config: object) => getBinSensors(multiRoom, resolveConfig({ name: 'iRobot', ...config }));
+
     it('falls back to the schema defaults when the settings are missing', () => {
-        expect(getBinSensors(false, {})).toEqual(['filter', 'contact']);
-        expect(getBinSensors(true, {})).toEqual([]);
+        expect(sensors(false, {})).toEqual(['filter', 'contact']);
+        expect(sensors(true, {})).toEqual([]);
     });
 
     it('follows the settings', () => {
-        expect(getBinSensors(false, { bin: 'motion' })).toEqual(['motion']);
-        expect(getBinSensors(false, { bin: 'none' })).toEqual(['none']);
-        expect(getBinSensors(true, { ignoreMultiRoomBin: false, bin: 'contact:motion' })).toEqual(['contact', 'motion']);
+        expect(sensors(false, { bin: 'motion' })).toEqual(['motion']);
+        expect(sensors(false, { bin: 'none' })).toEqual([]);
+        expect(sensors(true, { ignoreMultiRoomBin: false, bin: 'contact:motion' })).toEqual(['contact', 'motion']);
     });
 });
 
@@ -269,7 +276,7 @@ describe('cached services', () => {
     function accessoryFor(name: string, config: object = {}, cached?: Accessory) {
         const accessory = cached ?? new Accessory('Roomba', uuid.generate('MOCKBLID0001'));
         const self = {
-            platform: { config, Service, Characteristic },
+            platform: { config: resolveConfig({ name: 'iRobot', ...config }), Service, Characteristic },
             accessory,
             device: { name },
             isSwitch: (config as { accessoryType?: string }).accessoryType === 'switch',
@@ -333,7 +340,7 @@ describe('room switches', () => {
         const accessory = Object.assign(new Accessory('Roomba', uuid.generate('MOCKBLID0001')), { context: {} as Record<string, unknown> });
         const setRoomMode = vi.fn();
         const self = {
-            platform: { config: {}, log: fakeLog(), Service, Characteristic },
+            platform: { config: resolveConfig({ name: 'iRobot' }), log: fakeLog(), Service, Characteristic },
             accessory,
             device: { name: 'Roomba' },
             findOrAddService: proto.findOrAddService,

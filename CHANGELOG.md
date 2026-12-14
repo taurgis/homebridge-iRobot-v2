@@ -1,3 +1,10 @@
+### Unreleased (5)
+- Types: `noImplicitAny` is on. The robot state (`RobotState`), the saved maps and `accessory.context` (`RoombaContext`) are typed, and `src/dorita980.ts` is now `src/types/dorita980.d.ts`.
+- All settings and their defaults are read in one place, `resolveConfig` in `src/config.ts`. A test checks that each default equals the one in `config.schema.json`.
+- `bin: "none"` now means an empty list of sensors instead of an unknown sensor name.
+- Linting uses type information and fails on promises nobody awaits (`no-floating-promises`).
+- Discovery no longer changes the robot objects in your config.
+
 ### Unreleased (4)
 - **Security:** the iRobot e-mail and password are no longer passed as command line arguments to the login script. They go through its stdin, so other users on the same machine cannot read them with `ps`.
 - **Security (breaking):** the robot password is no longer saved in Homebridge's accessory cache (`context.device.password`). The old value is removed from disk the next time the plugin starts. The Devices tab of the settings page no longer shows the password or an online/offline state.

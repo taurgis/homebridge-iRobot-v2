@@ -5,7 +5,7 @@ title: Config — options, schema and defaults
 status: active
 parent: architecture
 references: [custom-ui]
-tags: [config.schema.json, test/configSchema.test.ts, src/offAction.ts]
+tags: [config.schema.json, test/configSchema.test.ts, src/config.ts, src/offAction.ts]
 ---
 
 # Config
@@ -21,8 +21,12 @@ choice the form offers must pass the schema and must be understood by the code.
 
 - The schema uses JSON Schema `required` arrays. Boolean `required` flags (draft 3) are not allowed,
   because the Homebridge UI treats them as errors.
-- Every option that has a default is optional, and `src/` repeats the default as a fallback
-  (decision D6 in [[architecture]]).
+- Every option that has a default is optional. The default is applied in one place,
+  `resolveConfig` in `src/config.ts` (decision D6 in [[architecture]]); the rest of `src/` reads the
+  `ResolvedConfig` it returns and never repeats a default. `test/configSchema.test.ts` fails when a
+  default in `resolveConfig` differs from the `default` in the schema, so a new option with a default
+  needs both. `resolveConfig` also turns `offAction` into a parsed object and `bin` into a list of
+  sensors (`none` becomes an empty list), and falls back to the default for a value of the wrong kind.
 - A change to an option's meaning or default is a breaking change for hand-written configs; say so
   in the pull request and the changelog.
 
