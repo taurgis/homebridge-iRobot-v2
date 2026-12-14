@@ -54,6 +54,11 @@ Everything except `roombaAccessory.ts` knows nothing about the other files' stat
   start the robot (README, "Choosing how the Roomba appears").
 - **Changing `accessoryType`.** The main service is found by its subtype; if its type is the other
   kind it is removed and a new one added.
+- **Settings that remove services.** Homebridge keeps services on disk between runs, so turning a
+  setting off must remove the cached service, or the tile stays in the Home app. The accessory does
+  this at every start for the cleaning power slider (`fanSpeed`), for the bin sensors (`bin`,
+  `ignoreMultiRoomBin`), for the stuck sensor (`hideStuckSensor`) and for the room switches and the room
+  mode characteristic (a robot without room support, for example with `disableMultiRoom`).
 - **Bin.** `bin` is a colon list of `filter`, `contact`, `motion` (`none` shows nothing), default
   `filter:contact`. On robots with room support the list is ignored while `ignoreMultiRoomBin` is
   true (the default), because those robots empty themselves. Both defaults apply when the option is

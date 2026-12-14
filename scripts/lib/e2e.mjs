@@ -166,3 +166,112 @@ export const ROBOTS = [
 ];
 
 export const robotConfig = (robot) => ({ name: robot.name, blid: robot.blid, password: 'mock-password', autoConfig: true });
+
+// --- Scenarios -----------------------------------------------------------------------------------------------------------
+
+const scenarios = [];
+
+/** Register one scenario: a title and an async function that throws when something is wrong. */
+export function scenario(title, run) {
+    scenarios.push({ title, run });
+}
+
+/**
+ * Run the registered scenarios one after the other. A failing scenario does not stop the rest: every scenario starts by
+ * putting the stack in a known state, so one failure should not hide the others. Set `E2E_ONLY=text` to run only the
+ * scenarios whose title contains the text. Exits with code 1 when anything failed.
+ */
+export async function runScenarios(suite) {
+    const only = process.env.E2E_ONLY?.toLowerCase();
+    const failed = [];
+    const selected = scenarios.filter((s) => !only || s.title.toLowerCase().includes(only));
+
+    for (const { title, run } of selected) {
+        console.log(`\n# ${title}`);
+
+        try {
+            await run();
+        } catch (error) {
+            console.error(`FAILED: ${title}\n  ${error.stack ?? error.message}`);
+            failed.push(title);
+        }
+    }
+
+    console.log(`\n${suite}: ${selected.length - failed.length} of ${selected.length} scenarios passed`);
+    if (failed.length > 0) {
+        console.error(`Failed:\n${failed.map((t) => `  - ${t}`).join('\n')}`);
+        process.exit(1);
+    }
+}
+
+// --- Helpers shared by the scenario suites -----------------------------------------------------------------------------
+
+/**
+ * Replace the whole platform block of the config (not just the robots) and restart Homebridge.
+ * `settings` are the options of the plugin, for example `{ manualDiscovery: true, roombas: [...], offAction: 'stop:none' }`.
+ */
+export async function setPlatform(settings) {
+    const config = await api('/api/config-editor');
+    const index = config.platforms.findIndex((p) => p.platform === 'iRobotPlatform');
+    const old = config.platforms[index];
+
+    config.platforms[index] = { platform: old.platform, name: old.name, ...settings };
+    await api('/api/config-editor', { method: 'POST', body: JSON.stringify(config) });
+    await restartHomebridge();
+}
+
+/** The standard single-robot config (mock 1) with `settings` on top. */
+export const useDefaultRobot = (settings = {}, robots = [robotConfig(ROBOTS[0])]) => setPlatform({ manualDiscovery: true, roombas: robots, ...settings });
+
+/** Put mock `n` in a known state: docked, full battery, no error, no full bin, missions never finish by themselves. */
+export async function resetMock(n) {
+    await mock(n, '/clear-error');
+    await mock(n, '/mission-minutes', { minutes: 0 });
+    await mock(n, '/bin', { full: false });
+    await mock(n, '/battery', { pct: 100 });
+    await mock(n, '/command', { command: 'dock' });
+}
+
+/** Wait until the plugin is connected to a robot and follows it, by changing the battery level and watching it arrive. */
+export async function waitConnected(n, name, timeoutMs = 180000) {
+    let pct = 90;
+
+    await waitFor(`${name} is connected and follows the robot`, async () => {
+        pct = pct === 90 ? 91 : 90;
+        await mock(n, '/battery', { pct });
+
+        return (await value(`${name} Battery`, 'BatteryLevel')) === pct;
+    }, timeoutMs);
+    await mock(n, '/battery', { pct: 100 });
+}
+
+/** True when a characteristic is there. */
+export async function hasCharacteristic(name, type) {
+    return (await service(name))?.serviceCharacteristics.some((c) => c.type === type) ?? false;
+}
+
+/** Fail when the Homebridge log of the last `seconds` seconds shows a crash. */
+export function expectNoCrash(seconds = 900) {
+    const log = logSince(seconds);
+
+    for (const bad of ['Unhandled', 'TypeError', 'uncaughtException', 'Cannot read properties', 'ReferenceError', 'is not a function', 'unhandledRejection']) {
+        if (log.includes(bad)) {
+            throw new Error(`The Homebridge log contains "${bad}"`);
+        }
+    }
+    console.log('ok: no crashes in the log');
+}
+
+/** Run a `docker compose` command in the repository (for example `stop mock-roomba`). */
+export function compose(...args) {
+    return execFileSync('docker', ['compose', ...args], { encoding: 'utf8' });
+}
+
+/** Fail when a count of log lines containing `text` is above `max` (for loops that must not run away). */
+export function countInLog(text, seconds = 300) {
+    return logSince(seconds).split('\n').filter((line) => line.includes(text)).length;
+}
+
+export async function homebridgeIsUp() {
+    return (await api('/api/status/homebridge')).status === 'ok';
+}

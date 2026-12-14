@@ -47,6 +47,8 @@ export async function startMockRoomba({
     let current = null;
     // While set, the robot refuses new connections (power cut, Wi-Fi gone, another app holding the single slot).
     let offlineUntil = 0;
+    // While set, the robot looks connected but says nothing: Wi-Fi that dies without closing the TCP connection.
+    let frozenUntil = 0;
 
     aedes.authenticate = (client, username, pass, done) => {
         if (Date.now() < offlineUntil) {
@@ -60,7 +62,7 @@ export async function startMockRoomba({
         done(null, true);
     };
 
-    const publishState = () => aedes.publish({ topic, payload: JSON.stringify(robot.shadowUpdate()), qos: 0, retain: false }, () => {});
+    const publishState = () => Date.now() < frozenUntil || aedes.publish({ topic, payload: JSON.stringify(robot.shadowUpdate()), qos: 0, retain: false }, () => {});
 
     aedes.on('clientReady', (client) => {
         current?.close();
@@ -130,6 +132,21 @@ export async function startMockRoomba({
             offlineUntil = Date.now() + seconds * 1000;
             current?.close();
         },
+        /**
+         * Go silent without closing the connection, as a robot does when its Wi-Fi dies: nothing is sent (no state, no ping
+         * answers) and commands are lost. A client only finds out through its keep-alive timeout (2 minutes for the
+         * plugin's MQTT client). New connections are refused for the same time. At the end the connection is closed.
+         */
+        freeze(seconds) {
+            frozenUntil = offlineUntil = Date.now() + seconds * 1000;
+            if (current) {
+                // Swallow everything the broker writes to this client (state pushes, ping answers), and stop the broker's
+                // own keep-alive check: a robot that lost its Wi-Fi does not close the connection either.
+                current.conn.write = () => true;
+                clearTimeout(current._keepaliveTimer);
+            }
+            setTimeout(() => current?.close(), seconds * 1000).unref();
+        },
         /** Publish any text as a state message, for example broken JSON. */
         publishRaw(payload, rawTopic = topic) {
             aedes.publish({ topic: rawTopic, payload: Buffer.from(String(payload)), qos: 0, retain: false }, () => {});
@@ -175,6 +192,7 @@ function controlRoutes({ robot, controls }) {
         'POST /bump-map': () => robot.bumpMap(),
         'POST /drop': () => controls.drop(),
         'POST /offline': ({ seconds = 10 }) => controls.goOffline(Number(seconds)),
+        'POST /freeze': ({ seconds = 120 }) => controls.freeze(Number(seconds)),
         'POST /raw': ({ payload = '', topic }) => controls.publishRaw(payload, topic),
         'POST /raw-state': ({ state = {} }) => controls.publishRaw(JSON.stringify({ state: { reported: state } })),
     };
@@ -199,7 +217,8 @@ function handleControl(request, response, parts) {
             const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString()) : {};
             const result = route(body);
 
-            if (request.method === 'POST') {
+            // The raw routes publish exactly what was asked: a real state message after them would overwrite it.
+            if (request.method === 'POST' && !request.url.startsWith('/raw')) {
                 parts.publishState();
             }
             send(200, result);

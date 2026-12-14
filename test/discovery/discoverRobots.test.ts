@@ -50,6 +50,16 @@ describe('discoverRobots', () => {
         expect(mocks.find).not.toHaveBeenCalled();
     });
 
+    it('keeps only the first entry when two robots share a blid, because they would fight over the one connection', async () => {
+        mocks.find.mockResolvedValue(answer('i715020'));
+
+        const robots = await discoverRobots(manual([{ ...robot }, { ...robot, name: 'Copy' }]), log);
+
+        expect(robots.map(r => r.name)).toEqual(['Roomba']);
+        expect(log.error).toHaveBeenCalledWith('Skipping roomba:', 'Copy', expect.stringContaining('same blid'));
+        expect(mocks.find).toHaveBeenCalledOnce();
+    });
+
     it('drops unreachable robots', async () => {
         mocks.find.mockResolvedValue(undefined);
 

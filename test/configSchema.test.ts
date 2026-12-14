@@ -116,6 +116,15 @@ describe('resolveConfig', () => {
             .toMatchObject({ accessoryType: 'fan', lowBattery: 20 });
     });
 
+    it('never lets a value of the wrong kind through, because it would fail later inside an event handler', () => {
+        const wrong = { name: 'iRobot', platform: 'iRobot', fanSpeed: 'yes', hideStuckSensor: 'no', status: 42, eveStatus: ['x'],
+            offAction: 7, roombas: 'none', lowBattery: Number.NaN };
+
+        expect(resolveConfig(wrong as never)).toMatchObject({
+            fanSpeed: true, hideStuckSensor: false, status: 'auto', eveStatus: 'auto', roombas: [], lowBattery: 20, offAction: { first: 'pause', second: 'dock' },
+        });
+    });
+
     it('shows every option exactly once in the settings form layout', () => {
         const inLayout: string[] = [];
         const walk = (items: unknown[]) => items.forEach((item) => {

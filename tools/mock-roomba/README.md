@@ -49,8 +49,11 @@ Set `MOCK_ROOMBA_CONTROL_PORT` (for example `8080`) to start a small web server 
 | `POST /bump-map` | | New map version, so a room mission with the old one gets error 32 |
 | `POST /drop` | | Close the client's connection; it may reconnect at once |
 | `POST /offline` | `{ "seconds": 30 }` | Close the connection and refuse new ones for this long |
+| `POST /freeze` | `{ "seconds": 200 }` | Go silent without closing the connection (a robot whose Wi-Fi died): no state, no ping answers, commands are lost, new connections are refused. The plugin's MQTT client notices after its keep-alive of about 2 minutes. At the end the connection is closed |
 | `POST /raw` | `{ "payload": "not json" }` | Publish any text as a state message |
 | `POST /raw-state` | `{ "state": { "batPct": null } }` | Publish this as the `reported` state, with nothing else filled in |
+
+The `/raw` and `/raw-state` routes publish exactly what you send and nothing else, so a normal state message does not overwrite it. Every other `POST` publishes the new state.
 
 `MOCK_ROOMBA_NAME` sets the robot name.
 

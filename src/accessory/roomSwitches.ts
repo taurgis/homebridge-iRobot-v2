@@ -76,6 +76,12 @@ export class RoomSwitches {
         }
     }
 
+    /** Remove every room switch, for a robot that is no longer treated as one with rooms (`disableMultiRoom`). */
+    removeAll(): void {
+        this.removeSwitchesOfMissingRooms(new Set());
+        this.accessory.context.activeRooms = [];
+    }
+
     private removeSwitchesOfMissingRooms(wantedSubtypes: Set<string>): void {
         for (const service of [...this.accessory.services]) {
             const isRoomSwitch = service.UUID === this.platform.Service.Switch.UUID && isRoomSwitchSubtype(service.subtype);

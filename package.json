@@ -39,6 +39,9 @@
     "test:e2e": "node scripts/e2e-docker.mjs",
     "docker:up:fleet": "npm run docker:pack && docker compose --profile fleet up -d --build",
     "test:e2e:fleet": "node scripts/e2e-fleet.mjs",
+    "test:e2e:faults": "node scripts/e2e-faults.mjs",
+    "test:e2e:config": "node scripts/e2e-config.mjs",
+    "test:e2e:all": "node scripts/e2e-docker.mjs && node scripts/e2e-faults.mjs && node scripts/e2e-config.mjs && node scripts/e2e-fleet.mjs",
     "screenshots": "node scripts/screenshots-docker.mjs"
   },
   "keywords": [

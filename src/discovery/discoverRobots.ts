@@ -36,10 +36,34 @@ export async function discoverRobots(config: ResolvedConfig, log: Logger): Promi
         }
     }
 
+    robots = withoutDuplicates(robots, log);
+
     // Robots are looked up at the same time: each unreachable robot costs about 25 seconds, and they must not add up.
     const results = await Promise.all(robots.map(robot => configureRobot(robot, log)));
 
     return results.filter((robot): robot is Robot => robot !== undefined);
+}
+
+/**
+ * Keep the first entry of every BLID. A robot allows one connection at a time, so two entries for the same robot would
+ * take the connection from each other forever, and both would claim the same HomeKit identity (the UUID comes from the BLID).
+ */
+function withoutDuplicates(robots: Robot[], log: Logger): Robot[] {
+    const seen = new Set<string>();
+
+    return robots.filter((robot) => {
+        if (!robot.blid) {
+            return true; // reported later, with the name of the robot
+        }
+        if (seen.has(robot.blid)) {
+            log.error('Skipping roomba:', robot.name, 'because another robot in the config has the same blid. Every robot needs its own blid.');
+
+            return false;
+        }
+        seen.add(robot.blid);
+
+        return true;
+    });
 }
 
 /**
