@@ -47,27 +47,27 @@ describe('platform', () => {
         mocks.failFor = '';
     });
 
-    it('stops with one warning when the cloud login has no e-mail or password', () => {
+    it('stops with one warning when the cloud login has no e-mail or password', async () => {
         const { platform, log } = setup({ name: 'iRobot', email: '', password: 'pw' });
 
-        platform.discoverDevices();
+        await platform.discoverDevices();
 
         expect(log.warn).toHaveBeenCalledOnce();
         expect(mocks.getRoombas).not.toHaveBeenCalled();
     });
 
-    it('does not need an e-mail or password with manual discovery', () => {
-        mocks.getRoombas.mockReturnValue([]);
-        setup({ name: 'iRobot', manualDiscovery: true }).platform.discoverDevices();
+    it('does not need an e-mail or password with manual discovery', async () => {
+        mocks.getRoombas.mockResolvedValue([]);
+        await setup({ name: 'iRobot', manualDiscovery: true }).platform.discoverDevices();
 
         expect(mocks.getRoombas).toHaveBeenCalled();
     });
 
-    it('registers a new robot under a uuid made from its blid', () => {
-        mocks.getRoombas.mockReturnValue([robot('Kitchen', 'B1')]);
+    it('registers a new robot under a uuid made from its blid', async () => {
+        mocks.getRoombas.mockResolvedValue([robot('Kitchen', 'B1')]);
         const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true });
 
-        platform.discoverDevices();
+        await platform.discoverDevices();
 
         const [, , [accessory]] = api.registerPlatformAccessories.mock.calls[0];
 
@@ -75,34 +75,34 @@ describe('platform', () => {
         expect(accessory.context.device.name).toBe('Kitchen');
     });
 
-    it('restores a cached accessory with the same uuid and refreshes its robot details', () => {
-        mocks.getRoombas.mockReturnValue([robot('Kitchen', 'B1')]);
+    it('restores a cached accessory with the same uuid and refreshes its robot details', async () => {
+        mocks.getRoombas.mockResolvedValue([robot('Kitchen', 'B1')]);
         const { platform, api } = setup({ name: 'iRobot', manualDiscovery: true });
         const cached = { UUID: 'uuid-B1', displayName: 'Old name', context: { device: { ip: '10.0.0.99' } } };
 
         platform.configureAccessory(cached as unknown as PlatformAccessory);
-        platform.discoverDevices();
+        await platform.discoverDevices();
 
         expect(api.registerPlatformAccessories).not.toHaveBeenCalled();
         expect(cached.context.device).toMatchObject({ ip: '10.0.0.1' });
         expect(api.updatePlatformAccessories).toHaveBeenCalledWith([cached]);
     });
 
-    it('turns room support off for every robot with disableMultiRoom', () => {
+    it('turns room support off for every robot with disableMultiRoom', async () => {
         const robots = [robot('A'), robot('B')];
 
-        mocks.getRoombas.mockReturnValue(robots);
-        setup({ name: 'iRobot', manualDiscovery: true, disableMultiRoom: true }).platform.discoverDevices();
+        mocks.getRoombas.mockResolvedValue(robots);
+        await setup({ name: 'iRobot', manualDiscovery: true, disableMultiRoom: true }).platform.discoverDevices();
 
         expect(robots.map(r => r.multiRoom)).toEqual([false, false]);
     });
 
-    it('keeps setting up the other robots when one fails', () => {
-        mocks.getRoombas.mockReturnValue([robot('A'), robot('Broken'), robot('C')]);
+    it('keeps setting up the other robots when one fails', async () => {
+        mocks.getRoombas.mockResolvedValue([robot('A'), robot('Broken'), robot('C')]);
         mocks.failFor = 'Broken';
         const { platform, log } = setup({ name: 'iRobot', manualDiscovery: true });
 
-        platform.discoverDevices();
+        await platform.discoverDevices();
 
         expect(mocks.accessories.map(a => a.device.name)).toEqual(['A', 'C']);
         expect(log.error).toHaveBeenCalled();

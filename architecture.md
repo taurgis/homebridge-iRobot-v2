@@ -41,10 +41,11 @@ robot's BLID (its unique id), so a robot keeps its HomeKit identity across resta
 changes. See [[platform]].
 
 **D2. Discovery runs in child processes.** The credential and IP lookups are small standalone
-scripts, started with `spawnSync` under the same Node that runs Homebridge, with a time limit.
-Their result is JSON on stdout and their problems are text on stderr. This keeps the legacy cloud
-and UDP code out of the plugin process and lets `discoverDevices` stay synchronous. The price is
-that Homebridge's event loop is blocked while a lookup runs. See [[discovery]].
+scripts, started with `execFile` (a child process that we wait for without blocking) under the same
+Node that runs Homebridge, with a time limit. Their result is JSON on stdout and their problems are
+text on stderr. This keeps the legacy cloud and UDP code out of the plugin process. `discoverDevices`
+is asynchronous, so Homebridge keeps running while robots are looked up, and all robots are looked
+up at the same time. See [[discovery]].
 
 **D3. The robot reports state; the plugin never polls.** `@karlvr/dorita980` keeps one MQTT
 connection per robot and emits a `state` event on every robot message. The accessory caches the

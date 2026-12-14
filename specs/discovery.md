@@ -28,9 +28,14 @@ Turn the user's config into a list of reachable robots, each with everything the
 
 ## Running the scripts
 
-Both scripts run with `spawnSync` under `process.execPath` (the Node that runs Homebridge, so `node`
+Both scripts run with `execFile` (asynchronous, so Homebridge's event loop is never blocked) under `process.execPath` (the Node that runs Homebridge, so `node`
 need not be on the PATH) with a time limit: 60 seconds for the login, 40 for an address lookup. A
 script that cannot start or is stopped counts as a failure, never as a crash.
+
+`getRoombas` is asynchronous. All robots are looked up at the same time and come back in config
+order, so the startup cost of unreachable robots is about 25 seconds in total, not 25 per robot
+(`test/getRoombas.test.ts` checks the overlap). Homebridge's `didFinishLaunching` handler does not
+wait for it: accessories appear when discovery ends, and a failure is logged, not thrown.
 
 - **Failure output.** The scripts report problems as text on stderr and print only the robot list
   on stdout. When the login fails, the plugin logs the stderr text (or a note that the script
@@ -71,6 +76,6 @@ a warning. It does not stop other robots.
 
 ## Known limits
 
-- `spawnSync` blocks Homebridge's event loop for the length of a lookup, and robots are looked up
-  one after the other: three unreachable robots delay startup by about 75 seconds. Making discovery
-  asynchronous and parallel would remove this; it is not done yet.
+- Discovery runs once per Homebridge start. A robot that is off at that moment gets no new
+  accessory until the next restart (its cached accessory stays, see decision D9 in
+  [[architecture]]).

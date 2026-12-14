@@ -27,7 +27,7 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
         this.api.on('didFinishLaunching', () => {
             this.log.debug('Executed didFinishLaunching callback');
 
-            this.discoverDevices();
+            this.discoverDevices().catch((err) => this.log.error('Robot discovery failed:', String(err)));
         });
     }
 
@@ -45,14 +45,14 @@ export class iRobotPlatform implements DynamicPlatformPlugin {
     /**
    * Register discovered devices as accessories.
    */
-    discoverDevices() {
+    async discoverDevices() {
         if (!this.config.manualDiscovery && (!this.config.email || !this.config.password)) {
             this.log.warn('No email or password provided. Exiting setup');
 
             return;
         }
 
-        const roombas = getRoombas(this.config.email, this.config.password, this.log, this.config);
+        const roombas = await getRoombas(this.config.email, this.config.password, this.log, this.config);
 
         // loop over the discovered devices and register each one if it has not already been registered
         for (const device of roombas) {
