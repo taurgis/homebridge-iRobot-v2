@@ -42,10 +42,12 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
     }
 
     /** Homebridge calls this once for every accessory it restores from its cache at startup. */
-    configureAccessory(accessory: PlatformAccessory<RoombaContext>) {
+    configureAccessory(accessory: PlatformAccessory) {
         this.log.info('Loading accessory from cache:', accessory.displayName);
 
-        this.accessories.set(accessory.UUID, accessory);
+        // Homebridge 2 types the cached context as unknown. It was written by this plugin, and every field of
+        // `RoombaContext` is refreshed or optional when the accessory is restored, so the cast is safe.
+        this.accessories.set(accessory.UUID, accessory as PlatformAccessory<RoombaContext>);
     }
 
     /** Find the robots and create or restore the accessory of each one. */

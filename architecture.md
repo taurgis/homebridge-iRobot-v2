@@ -77,7 +77,7 @@ each default with the schema. See [[config]].
 **D7. The mock is a first-class part of the product.** New robot behaviour is added to the mock in
 the same change, and tests drive the mock with the real client library. See [[mock-roomba]].
 
-**D8. Plain CommonJS output, Node 20.19+/22.13+/24/26, Homebridge 1.8+ and 2.x.** TypeScript
+**D8. Plain CommonJS output, Node 20.19+/22.13+/24/26, Homebridge 2.0+.** The `homebridge` dev dependency is the current 2.x release, so the types are the real ones. TypeScript
 compiles to `dist/` as CommonJS. The build is plain `tsc`: there are no extra scripts to copy or
 make executable. See [[delivery]].
 

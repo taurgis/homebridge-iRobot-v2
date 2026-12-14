@@ -4,7 +4,7 @@ type: module-design
 title: Delivery — checks, CI, releases and docs
 status: active
 parent: architecture
-tags: [.github/workflows, package.json, .npmignore, docs, scripts, CONTRIBUTING.md]
+tags: [.github/workflows, package.json, docs, scripts, CONTRIBUTING.md]
 ---
 
 # Delivery
@@ -31,10 +31,14 @@ under the `alpha` tag, any other under `latest`. The workflow also prepends the 
 
 ## Packaging
 
-The npm package ships `dist/` and the config files only. `.npmignore` excludes sources, tests,
-tooling and the agent files. A pattern without a leading `/` matches at any depth, so repo-only
-folders are written `/scripts`, `/tools`, `/specs`, so they never match a folder inside `dist/`.
-Check with `npm pack --dry-run`.
+The npm package ships only what the `files` list in `package.json` names: `dist/`,
+`config.schema.json`, `homebridge-ui/`, `README.md`, `CHANGELOG.md` and `LICENSE` (npm adds
+`package.json` itself). This is an allowlist, so a new folder in the repository is never published by
+accident. There is no `.npmignore`. Check the content with `npm pack --dry-run`.
+
+Supported versions: Node.js 20.19+/22.13+/24/26 and **Homebridge 2.0 or newer** (`engines` in
+`package.json`). The code is type-checked against the current Homebridge 2 release, which has stricter
+types than Homebridge 1.
 
 ## Documentation
 

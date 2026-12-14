@@ -137,7 +137,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ### Prerequisites
 
-- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (v1.8 or newer, including v2) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.
+- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (version 2.0 or newer) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.
 
 
 ### Setup
