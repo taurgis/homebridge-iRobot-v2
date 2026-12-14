@@ -29,10 +29,12 @@ function selfSignedCert() {
  * @param {number} [options.port] MQTT/TLS port (0 picks a free one)
  * @param {number} [options.discoveryPort] UDP discovery port, or null to disable
  * @param {number} [options.tickMs] real milliseconds per simulated minute (0 disables the clock)
+ * @param {string} [options.model] robot model profile, see models.mjs (default i7)
+ * @param {number} [options.missionMinutes] robot minutes until a mission finishes by itself (0 = never)
  * @param {MockRobot} [options.robot]
  */
-export async function startMockRoomba({ blid = 'MOCKBLID0001', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, robot } = {}) {
-    robot ??= new MockRobot({ blid });
+export async function startMockRoomba({ blid = 'MOCKBLID0001', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7', missionMinutes = 0, robot } = {}) {
+    robot ??= new MockRobot({ blid, model, missionMinutes });
     const aedes = await Aedes.createBroker();
     const topic = `$aws/things/${blid}/shadow/update`;
     // The real robot allows a single client at a time; so does the mock.
@@ -94,7 +96,7 @@ export async function startMockRoomba({ blid = 'MOCKBLID0001', password = 'mock-
         udp.on('message', (msg, rinfo) => {
             if (msg.toString() === 'irobotmcs') {
                 const reply = {
-                    ver: '3', hostname: `iRobot-${blid}`, robotname: robot.state.name, ip: process.env.MOCK_ROOMBA_IP ?? '127.0.0.1',
+                    ver: robot.profile.rooms ? '3' : '2', hostname: `${robot.profile.rooms ? 'iRobot' : 'Roomba'}-${blid}`, robotname: robot.state.name, ip: process.env.MOCK_ROOMBA_IP ?? '127.0.0.1',
                     mac: '00:00:00:00:00:01', sw: 'mock-1.0', sku: robot.sku, nc: 0, proto: 'mqtt', cap: robot.state.cap,
                 };
 
@@ -127,9 +129,11 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
         blid: process.env.MOCK_ROOMBA_BLID ?? 'MOCKBLID0001',
         password: process.env.MOCK_ROOMBA_PASSWORD ?? 'mock-password',
         tickMs: Number(process.env.MOCK_ROOMBA_TICK_MS ?? 1000),
+        model: process.env.MOCK_ROOMBA_MODEL ?? 'i7',
+        missionMinutes: Number(process.env.MOCK_ROOMBA_MISSION_MINUTES ?? 0),
     });
 
-    console.log(`Mock Roomba ${mock.robot.blid} listening on mqtts://0.0.0.0:${mock.port}`);
+    console.log(`Mock Roomba ${mock.robot.blid} (${mock.robot.model}, ${mock.robot.sku}) listening on mqtts://0.0.0.0:${mock.port}`);
     for (const signal of ['SIGINT', 'SIGTERM']) {
         process.on(signal, () => mock.close().then(() => process.exit(0)));
     }

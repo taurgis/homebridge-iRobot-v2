@@ -7,6 +7,29 @@ A simulated iRobot robot for testing the plugin without hardware. It speaks the 
 
 The robot is a small state machine (`robot.mjs`): `start`/`clean`/`resume`, `pause`/`stop`, `dock`, `find`, battery drain while cleaning, charging on the dock, automatic return to the dock at 15%, and a stuck state.
 
+## Models
+
+`MOCK_ROOMBA_MODEL` (or the `model` option) selects a profile from `models.mjs`; each reports only the state fields and capabilities that family really has:
+
+| Model | SKU | Notes |
+| --- | --- | --- |
+| `i7` (default) | `i715020` | maps and rooms, bin sensor, cycle `clean` |
+| `j7` | `j715020` | as i7, plus Clean Base emptying (`evac` phase) |
+| `s9` | `s955020` | as j7 |
+| `980` | `R980020` | no maps, cycle `quick`, discovery host `Roomba-<blid>` |
+| `690` | `R690020` | no pose, no carpet boost, no `vacHigh` |
+| `m6` | `m613020` | Braava jet: no bin, but `detectedPad`, `mopReady`, `tankLvl`, `rankOverlap`, `padWetness` |
+
+Set `MOCK_ROOMBA_MISSION_MINUTES` to let a mission finish by itself (`hmPostMsn`, then `evac` on a Clean Base, then `charge` with cycle `none`).
+
+## Errors and the err32 scenario
+
+`robot.setError(code)` / `robot.getStuck(code)` report any code from `errors.mjs` (the table from roombapy, MIT) in `cleanMissionStatus.error`.
+
+On models with maps the robot keeps a map version (`pmaps[0].user_pmapv_id`). A whole-home `start` creates a new version, as seen in issue #39. A room mission that carries an older `user_pmapv_id` is refused with error 32, so the stale-map bug can be reproduced without hardware. What the real firmware reports in `phase` for err32 is unknown, the mock uses `stop` with `notReady: 7`.
+
+Reported state shapes and error texts come from public MIT projects: [dorita980](https://github.com/koalazak/dorita980), [Roomba980-Python](https://github.com/NickWaterton/Roomba980-Python), [roombapy](https://github.com/pschmitt/roombapy) and the Home Assistant roomba integration. Values are invented; no recorded device dumps are copied.
+
 ## Run locally
 
 ```sh
