@@ -1,3 +1,9 @@
+### Unreleased (3)
+- Fixed: room switches no longer lose their HomeKit change listener (`removeAllListeners()` removed), so other devices and automations see room changes again.
+- Fixed: room switches are found by subtype and removed when the room leaves the saved map.
+- Fixed: a map update no longer clears the selected rooms while the switches still show them as on.
+- Fixed: Identify uses the `identify` accessory event and logs failures. Fixed typo "Seting" in log messages.
+
 ### Unreleased (2)
 - Docs: marked the 960, 985, j7 Combo and j9+ as working in the README and removed the outdated `Supported Devices.md`.
 - Added a cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1-3) on a Braava. New option `fanSpeed` (default `true`) hides it. The new logic lives in `src/cleaningPower.ts`.

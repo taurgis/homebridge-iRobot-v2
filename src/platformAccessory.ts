@@ -7,7 +7,7 @@ import { Robot } from './getRoombas';
 import dorita980 from '@karlvr/dorita980';
 import { describeError, ERROR_SMART_MAP } from './errors';
 import { parseOffAction } from './offAction';
-import { roomKey, setRoomActive } from './rooms';
+import { isRoomSwitchSubtype, keepKnownRooms, roomKey, roomSwitchSubtype, setRoomActive } from './rooms';
 import { CARPET_MODE_NAMES, getPowerKind, getPowerSpeed, PowerKind, speedToCarpetMode, speedToWetness } from './cleaningPower';
 
 /** Values of `cleanMissionStatus.cycle` that mean the robot is working. */
@@ -121,8 +121,13 @@ export class iRobotPlatformAccessory {
             .setCharacteristic(this.platform.Characteristic.Manufacturer, 'iRobot')
             .setCharacteristic(this.platform.Characteristic.Model, this.device.model || this.device.info.sku || 'N/A')
             .setCharacteristic(this.platform.Characteristic.SerialNumber, this.device.info.serialNum || this.accessory.UUID || 'N/A')
-            .setCharacteristic(this.platform.Characteristic.FirmwareRevision, this.device.info.sw || this.device.info.ver || 'N/A')
-            .getCharacteristic(this.platform.Characteristic.Identify).on('set', this.identify.bind(this));
+            .setCharacteristic(this.platform.Characteristic.FirmwareRevision, this.device.info.sw || this.device.info.ver || 'N/A');
+
+        // HomeKit asks the accessory to identify itself with this event. The old `on('set')` callback API needs a
+        // callback that is never called here, so HomeKit would wait for it and Homebridge would warn about a slow write.
+        this.accessory.on('identify', () => {
+            this.identify().catch((err) => this.platform.log.warn('Could not identify', this.device.name, ':', String(err)));
+        });
 
         this.service = this.getMainService();
         this.service.setPrimaryService(true);
@@ -640,48 +645,58 @@ export class iRobotPlatformAccessory {
         }
     }
 
+    /**
+     * Create, update and remove the room switches so they match the saved maps.
+     *
+     * Each switch is found by its subtype (see `roomSwitchSubtype`), never by name. Switches of rooms that are no longer on
+     * any map are removed. The user's room selection is kept for rooms that still exist (see `keepKnownRooms`).
+     */
     updateRooms() {
-        this.accessory.context.activeRooms = [];
+        const context = this.accessory.context;
+        const wantedSubtypes = new Set<string>();
 
-        for (const map of this.accessory.context.maps) {
-            const index = this.accessory.context.maps.indexOf(map);
+        const selectedBefore: string[] = context.activeRooms ?? [];
 
+        context.activeRooms = keepKnownRooms(selectedBefore, context.maps, context.activeMap);
+
+        context.maps.forEach((map: { pmap_id: string, regions: { region_id?: string, type?: string }[] }, index: number) => {
             for (const region of map.regions) {
-                ((this.accessory.getService('Map ' + index + ' Room ' + region.region_id + ' ' + region.type) ||
-          this.accessory.addService(this.platform.Service.Switch,
-              'Map ' + index + ' Room ' + region.region_id + ' ' + region.type,
-              index + ':' + region.region_id + ':' + region.type))
-                    .getCharacteristic(this.platform.Characteristic.On))
-                    .removeAllListeners()
+                const subtype = roomSwitchSubtype(index, region.region_id, region.type);
+                const name = `Map ${index} Room ${region.region_id} ${region.type}`;
+
+                wantedSubtypes.add(subtype);
+
+                // `onSet` and `onGet` replace the handler of an earlier call. Do not call `removeAllListeners()`: HAP-NodeJS
+                // keeps its own listener on the characteristic that sends changes to HomeKit.
+                this.findOrAddService(this.platform.Service.Switch, name, subtype)
+                    .getCharacteristic(this.platform.Characteristic.On)
                     .onSet((activate) => {
+                        const key = roomKey(region.region_id, region.type);
+
                         if (activate) {
-                            this.accessory.context.activeMap = index;
-
-                            setRoomActive(this.accessory.context.activeRooms, roomKey(region.region_id, region.type), true);
-
-                            this.setRoomMode(true);
-                        } else {
-                            setRoomActive(this.accessory.context.activeRooms, roomKey(region.region_id, region.type), false);
-
-                            if (this.accessory.context.activeRooms.length === 0) {
-                                this.setRoomMode(false);
-                            }
+                            context.activeMap = index;
                         }
+                        setRoomActive(context.activeRooms, key, activate as boolean);
+                        this.setRoomMode(context.activeRooms.length > 0);
 
-                        this.platform.log.info(activate ? 'enabling' : 'disabling',
-                            'room ' +
-                            region.region_id + ' (' + region.type + ')' +
-                            ' of map ' +
-                            index +
-                            ' on roomba ' +
-                            this.device.name +
-                            '(' + map.pmap_id + ')');
+                        this.platform.log.info(
+                            `${activate ? 'Selecting' : 'Unselecting'} room ${region.region_id} (${region.type}) of map ${index} (${map.pmap_id}) on ${this.device.name}`,
+                        );
                     })
-                    .onGet(() => {
-                        return this.accessory.context.activeMap === index ?
-                            this.accessory.context.activeRooms.includes(region.region_id + ':' + region.type) : false;
-                    });
+                    .onGet(() => context.activeMap === index && context.activeRooms.includes(roomKey(region.region_id, region.type)));
             }
+        });
+
+        for (const service of [...this.accessory.services]) {
+            if (service.UUID === this.platform.Service.Switch.UUID && isRoomSwitchSubtype(service.subtype) && !wantedSubtypes.has(service.subtype!)) {
+                this.platform.log.info('Removing room switch', service.displayName, 'of', this.device.name, ': the room is no longer on a saved map');
+                this.accessory.removeService(service);
+            }
+        }
+
+        // Every selected room is gone from the map: there is nothing left to clean room by room.
+        if (selectedBefore.length > 0 && context.activeRooms.length === 0) {
+            this.setRoomMode(false);
         }
     }
 
@@ -831,7 +846,7 @@ export class iRobotPlatformAccessory {
         if (this.accessory.context.connected) {
             await this.roomba.find();
 
-            this.platform.log.info('Identifying', this.device.name, '(Note: Some Models Won\'t Beep If Docked');
+            this.platform.log.info('Identifying', this.device.name, '(some models do not beep when they are docked)');
         }
     }
 
@@ -858,7 +873,7 @@ export class iRobotPlatformAccessory {
                         try {
                             await this.startCleaning();
                         } catch (err) {
-                            this.platform.log.warn('Error Seting', this.device.name, 'To Clean');
+                            this.platform.log.warn('Error Setting', this.device.name, 'To Clean');
                             this.platform.log.error(String(err));
                         } finally {
                             // Always allow the next start, also when the robot refused this one.
@@ -888,8 +903,8 @@ export class iRobotPlatformAccessory {
                 }
                 this.platform.log.debug('Set', this.device.name, 'To', value === 0 ? offText : 'Clean');
             } catch (err) {
-                this.platform.log.warn('Error Seting', this.device.name, 'To', value === 0 ? offText : 'Clean');
-                this.platform.log.error(err as string);
+                this.platform.log.warn('Error Setting', this.device.name, 'To', value === 0 ? offText : 'Clean');
+                this.platform.log.error(String(err));
                 this.starting = false;
             }
         }

@@ -76,7 +76,7 @@ cache, and fail with *service communication failure* while the robot is disconne
   later; `none` means there is no second command. An unknown value falls back to the default
   `pause:dock`. A failing first command is logged as an error; a failing second command is logged,
   never thrown.
-- **Identify.** Sends `find` (the robot beeps; some models stay silent while docked).
+- **Identify.** Listens to the accessory's `identify` event (not the old `Identify` characteristic callback, which would never be answered) and sends `find` (the robot beeps; some models stay silent while docked). A failure is logged as a warning.
 - Every command is dropped silently when the robot is disconnected.
 
 ## Connection

@@ -30,6 +30,9 @@ type Internals = {
     getMainService(): unknown;
     removeCachedSlider(): void;
     findOrAddService(type: unknown, name: string, subtype: string): { displayName: string };
+    updateRooms(): void;
+    setRoomMode(on: boolean): void;
+    identify(): Promise<void>;
 };
 
 const proto = iRobotPlatformAccessory.prototype as unknown as Internals;
@@ -317,5 +320,102 @@ describe('cached services', () => {
 
         proto.removeCachedSlider.call(self);
         expect(service.testCharacteristic(Characteristic.RotationSpeed)).toBe(true);
+    });
+});
+
+describe('room switches', () => {
+    const regions = [{ region_id: '1', type: 'zid' }, { region_id: '2', type: 'rid' }];
+
+    function accessoryWithMaps(mapRegions = regions) {
+        const accessory = Object.assign(new Accessory('Roomba', uuid.generate('MOCKBLID0001')), { context: {} as Record<string, unknown> });
+        const setRoomMode = vi.fn();
+        const self = {
+            platform: { config: {}, log: fakeLog(), Service, Characteristic },
+            accessory,
+            device: { name: 'Roomba' },
+            findOrAddService: proto.findOrAddService,
+            setRoomMode,
+        };
+
+        accessory.context.maps = [{ pmap_id: 'A', user_pmapv_id: 'v1', regions: mapRegions }];
+
+        const roomSwitches = () => accessory.services.filter(s => s.UUID === Service.Switch.UUID);
+
+        return { accessory, self, setRoomMode, roomSwitches };
+    }
+
+    it('finds a switch by subtype and does not add a second one when the map is updated again', () => {
+        const { self, roomSwitches } = accessoryWithMaps();
+
+        proto.updateRooms.call(self);
+        proto.updateRooms.call(self);
+
+        expect(roomSwitches().map(s => s.subtype)).toEqual(['0:1:zid', '0:2:rid']);
+    });
+
+    it('keeps the HomeKit change listener, so other devices still see a switch change (no removeAllListeners)', () => {
+        const { self, roomSwitches } = accessoryWithMaps();
+
+        proto.updateRooms.call(self);
+        const on = roomSwitches()[0].getCharacteristic(Characteristic.On);
+        const before = on.listenerCount('change');
+
+        proto.updateRooms.call(self);
+
+        expect(before).toBeGreaterThan(0);
+        expect(on.listenerCount('change')).toBe(before);
+    });
+
+    it('keeps the selected rooms when the map is updated', () => {
+        const { accessory, self, setRoomMode } = accessoryWithMaps();
+
+        accessory.context.activeMap = 0;
+        accessory.context.activeRooms = ['2:rid'];
+        proto.updateRooms.call(self);
+
+        expect(accessory.context.activeRooms).toEqual(['2:rid']);
+        expect(setRoomMode).not.toHaveBeenCalled();
+    });
+
+    it('removes the switch of a room that left the map, and drops it from the selection', () => {
+        const { accessory, self, setRoomMode, roomSwitches } = accessoryWithMaps();
+
+        proto.updateRooms.call(self);
+        accessory.context.activeMap = 0;
+        accessory.context.activeRooms = ['2:rid'];
+        accessory.context.maps = [{ pmap_id: 'A', user_pmapv_id: 'v2', regions: [regions[0]] }];
+        proto.updateRooms.call(self);
+
+        expect(roomSwitches().map(s => s.subtype)).toEqual(['0:1:zid']);
+        expect(accessory.context.activeRooms).toEqual([]);
+        expect(setRoomMode).toHaveBeenCalledWith(false);
+    });
+
+    it('does not remove services that are not room switches', () => {
+        const { accessory, self } = accessoryWithMaps();
+
+        accessory.addService(Service.Switch, 'Roomba', 'Main-Service');
+        proto.updateRooms.call(self);
+        accessory.context.maps = [{ pmap_id: 'A', user_pmapv_id: 'v1', regions: [] }];
+        proto.updateRooms.call(self);
+
+        expect(accessory.services.some(s => s.subtype === 'Main-Service')).toBe(true);
+    });
+});
+
+describe('identify', () => {
+    it('beeps the robot when it is connected', async () => {
+        const { self, roomba } = fakeAccessory();
+
+        await proto.identify.call(self);
+        expect(roomba.find).toHaveBeenCalledOnce();
+    });
+
+    it('does nothing while the robot is disconnected', async () => {
+        const { self, roomba } = fakeAccessory();
+
+        self.accessory.context.connected = false;
+        await proto.identify.call(self);
+        expect(roomba.find).not.toHaveBeenCalled();
     });
 });
