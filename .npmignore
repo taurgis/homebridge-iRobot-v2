@@ -1,6 +1,17 @@
 # Ignore source code
 src
 
+# Agent and spec tooling (the leading slash keeps `dist/scripts` in the package)
+/.agents
+/.claude
+/.githooks
+/.thinkrail
+/scripts
+/specs
+/architecture.md
+/goal-and-requirements.md
+/AGENTS.md
+
 # ------------- Defaults ------------- #
 
 # gitHub actions

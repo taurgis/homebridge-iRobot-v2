@@ -140,6 +140,28 @@
         "type": "boolean",
         "default": false
       },
+      "accessoryType": {
+        "title": "Show Roomba As",
+        "type": "string",
+        "default": "fan",
+        "oneOf": [
+          {
+            "title": "Fan (default)",
+            "enum": ["fan"]
+          },
+          {
+            "title": "Switch (Siri \"turn on the fan\" does not start the Roomba)",
+            "enum": ["switch"]
+          }
+        ],
+        "description": "How the Roomba appears in the Home app. A switch has no room mode control: turning on a room switch selects room-by-room cleaning. Remove the accessory from the Homebridge cache after changing this if the old tile stays."
+      },
+      "fanSpeed": {
+        "title": "Cleaning Power Slider",
+        "type": "boolean",
+        "default": true,
+        "description": "Show the fan speed slider for the cleaning power: Eco, Automatic or Performance on Roombas with carpet boost, and pad wetness on a Braava. Only used when the Roomba is shown as a fan."
+      },
       "lowBattery": {
         "title": "Low Battery Warning",
         "type": "integer",
@@ -195,8 +217,14 @@
       "status": {
         "title": "Homekit Active",
         "type": "string",
-        "default": "cycle:clean",
+        "default": "auto",
         "oneOf": [
+          {
+            "title": "Automatic (recommended): a cleaning cycle is running",
+            "enum": [
+              "auto"
+            ]
+          },
           {
             "title": "Job Active",
             "enum": [
@@ -233,8 +261,14 @@
       "eveStatus": {
         "title": "Eve Inactive",
         "type": "string",
-        "default": "inverted:cycle:clean",
+        "default": "auto",
         "oneOf": [
+          {
+            "title": "Automatic (recommended): no cleaning cycle is running",
+            "enum": [
+              "auto"
+            ]
+          },
           {
             "title": "No Job Active",
             "enum": [

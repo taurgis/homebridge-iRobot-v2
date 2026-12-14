@@ -23,6 +23,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      - run: node scripts/spec-graph-check.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test

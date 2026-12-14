@@ -49,22 +49,23 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
 | m6        | Yes       | [ginoledesma](https://github.com/ginoledesma)     |
 | j5        | Yes       | [bmurphy04](https://github.com/bmurphy04)         |
 | j7        | Yes       | [ginoledesma](https://github.com/ginoledesma)     |
-| j7 Combo  | Yes       | [tomadimitrie](https://github.com/tomadimitrie)   |
+| j7 Combo  | Yes       | [tomadimitrie](https://github.com/tomadimitrie), [monaro327](https://github.com/monaro327) |
 | j8        | Yes       | [gabevf](https://github.com/gabevf)     |
 | i3        | yes       | [taurgis](https://github.com/taurgis)             |
 | 980       | No        | [jeanchrijaz](https://github.com/jeanchrijaz)     |
 | i9        | Yes       | [douginoz](https://github.com/douginoz)           |
 | s9        | Yes       | [cheese-maker](https://github.com/cheese-maker)   |
 | s9+       | Yes       | [bigadron](https://github.com/bigadron).          |
-| 960       | No        | [MathiasBrendel](https://github.com/MathiasBrendal)           |
+| 960       | Yes       | [tylertrueg](https://github.com/tylertrueg)       |
 | 965       | Yes       | [bloomkd46](https://github.com/bloomkd46)         |
 | 981       | Yes       | [AustinHenley](https://github.com/AustinHenley)   |
-| 985       | No        | [ridlerontheroof](https://github.com/ridlerontheroof)   |
+| 985       | Yes       | [ridlerontheroof](https://github.com/ridlerontheroof)   |
 | 989       | Yes       | [Silvian88](https://github.com/Silvian88)   |
 | i8        | Yes       | [bloomkd46](https://github.com/bloomkd46)         |
 | y0        | No        | [Oloman2A](https://github.com/Oloman2A)           |
 | e6        | No        | [kd2acl](https://github.com/kd2acl)               |
 | Combo Max 10x | Yes   | [TFOS-PL](https://github.com/TFOS-PL)               |
+| j9+       | Yes       | [willhains](https://github.com/willhains)         |
 
 
 ## Features:
@@ -75,11 +76,56 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
   - [x] Battery Percent/Charging ifo
   - [x] Binfull Detection In The Form Of Filter/Contact/Motion Sensor
   - [x] Stuck Sensor
+  - [x] Robot errors in the Homebridge log, with the text the iRobot app shows
+  - [x] Show the Roomba as a fan or as a switch
+  - [x] Cleaning power slider: carpet boost modes on Roombas, pad wetness on a Braava
   - [x] Verified By Homebridge
   
+## Choosing how the Roomba appears in the Home app
+
+By default the plugin shows the Roomba as a **fan**. Siri treats it like any fan, so "turn on the bedroom fan" can also start the Roomba. Set `accessoryType` to `"switch"` to avoid that:
+
+```json
+{
+  "platform": "iRobotPlatform",
+  "accessoryType": "switch"
+}
+```
+
+A switch has no room-mode control. Turn on a room switch and the plugin cleans room by room; with no room switch on, it cleans everywhere. If you change `accessoryType`, the plugin replaces the old tile by itself. If the old tile stays visible, remove the accessory in the Homebridge settings and restart.
+
+**Apple's robot vacuum type (iOS 18.4, issue #50) is not available.** Apple built it on Matter, a different protocol from the HomeKit Accessory Protocol (HAP) that Homebridge plugins use. iRobot has been adding Matter to newer Roombas itself, so a Matter-capable robot can show up as a vacuum without this plugin. See [MacRumors on Roomba Matter support](https://www.macrumors.com/2025/12/29/ROOMBA-VACUUMS-MATTER-INTEGRATION/).
+
+## Cleaning power (fan speed)
+
+When the Roomba is shown as a fan, the fan speed slider in the Home app sets how hard it cleans. The robot tells the plugin which setting it has, so the slider only appears on robots that have one:
+
+| Robot | What the slider sets | Lower third | Middle third | Upper third |
+| --- | --- | --- | --- | --- |
+| Roomba with carpet boost (`cap.carpetBoost` is 1) | `carpetBoost` and `vacHigh` | Eco | Automatic | Performance |
+| Braava with a pad (`padWetness` in the state) | `padWetness`, the water the pad gets | 1 (low) | 2 | 3 (high) |
+
+The slider sits at 33, 66 or 100 to match the robot. Setting it to 0 is ignored, because HomeKit sends 0 when it turns the fan off and that must not change the cleaning power. Set `fanSpeed` to `false` to hide the slider. A robot shown as a switch has no slider. The mop behaviour of the Braava (`rankOverlap`) is not exposed.
+
+## When Homekit shows the Roomba as on
+
+With `status` left on `auto`, the Roomba counts as on while a cleaning cycle runs. The robot reports the cycle in `cleanMissionStatus.cycle`: `clean` on i, j, s and Braava models, `quick` on 600 and 900 series, and `spot` for spot cleaning. Older versions only looked for `clean`, so 600 and 900 series robots never showed as on unless `status` was set by hand. Pick another value in `status` or `eveStatus` to override.
+
+## Errors in the log
+
+When the robot reports an error, the log shows the code and the app text once, for example `reports error 2: Main brushes stuck`, and says when it clears.
+
+Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old map version for room-by-room cleaning. The robot changes the version whenever the map is edited or a whole-home clean runs. The plugin now reads the current version from the robot's `pmaps` field on every update, so the next start works. If error 32 keeps coming back, enable debug logging and open an issue with the `pmaps` and `lastCommand` lines.
+
+## For contributors and agents
+
+- Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See `tools/mock-roomba/README.md`.
+- The pieces: `src/getRoombas.ts` finds robots and decides what they can do, `src/platformAccessory.ts` turns robot state into HomeKit services, `src/errors.ts` holds the error table.
+
 ## TODO: 
   
-  - [ ] Support iOS 18 Features
+  - [ ] Braava mop behaviour (`rankOverlap`)
 
 ### Prerequisites
 

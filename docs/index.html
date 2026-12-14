@@ -190,11 +190,62 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li>[x] Battery Percent/Charging ifo</li>
 <li>[x] Binfull Detection In The Form Of Filter/Contact/Motion Sensor</li>
 <li>[x] Stuck Sensor</li>
+<li>[x] Robot errors in the Homebridge log, with the text the iRobot app shows</li>
+<li>[x] Show the Roomba as a fan or as a switch</li>
+<li>[x] Cleaning power slider: carpet boost modes on Roombas, pad wetness on a Braava</li>
 <li>[x] Verified By Homebridge</li>
+</ul>
+<h2 id="choosing-how-the-roomba-appears-in-the-home-app" class="tsd-anchor-link">Choosing how the Roomba appears in the Home app<a href="#choosing-how-the-roomba-appears-in-the-home-app" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>By default the plugin shows the Roomba as a <strong>fan</strong>. Siri treats it like any fan, so &quot;turn on the bedroom fan&quot; can also start the Roomba. Set <code>accessoryType</code> to <code>&quot;switch&quot;</code> to avoid that:</p>
+<pre><code class="json"><span class="hl-0">{</span><br/><span class="hl-0">  </span><span class="hl-1">&quot;platform&quot;</span><span class="hl-0">: </span><span class="hl-2">&quot;iRobotPlatform&quot;</span><span class="hl-0">,</span><br/><span class="hl-0">  </span><span class="hl-1">&quot;accessoryType&quot;</span><span class="hl-0">: </span><span class="hl-2">&quot;switch&quot;</span><br/><span class="hl-0">}</span>
+</code><button type="button">Copy</button></pre>
+
+<p>A switch has no room-mode control. Turn on a room switch and the plugin cleans room by room; with no room switch on, it cleans everywhere. If you change <code>accessoryType</code>, the plugin replaces the old tile by itself. If the old tile stays visible, remove the accessory in the Homebridge settings and restart.</p>
+<p><strong>Apple's robot vacuum type (iOS 18.4, issue #50) is not available.</strong> Apple built it on Matter, a different protocol from the HomeKit Accessory Protocol (HAP) that Homebridge plugins use. iRobot has been adding Matter to newer Roombas itself, so a Matter-capable robot can show up as a vacuum without this plugin. See <a href="https://www.macrumors.com/2025/12/29/ROOMBA-VACUUMS-MATTER-INTEGRATION/">MacRumors on Roomba Matter support</a>.</p>
+<h2 id="cleaning-power-fan-speed" class="tsd-anchor-link">Cleaning power (fan speed)<a href="#cleaning-power-fan-speed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>When the Roomba is shown as a fan, the fan speed slider in the Home app sets how hard it cleans. The robot tells the plugin which setting it has, so the slider only appears on robots that have one:</p>
+<table>
+<thead>
+<tr>
+<th>Robot</th>
+<th>What the slider sets</th>
+<th>Lower third</th>
+<th>Middle third</th>
+<th>Upper third</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Roomba with carpet boost (<code>cap.carpetBoost</code> is 1)</td>
+<td><code>carpetBoost</code> and <code>vacHigh</code></td>
+<td>Eco</td>
+<td>Automatic</td>
+<td>Performance</td>
+</tr>
+<tr>
+<td>Braava with a pad (<code>padWetness</code> in the state)</td>
+<td><code>padWetness</code>, the water the pad gets</td>
+<td>1 (low)</td>
+<td>2</td>
+<td>3 (high)</td>
+</tr>
+</tbody>
+</table>
+<p>The slider sits at 33, 66 or 100 to match the robot. Setting it to 0 is ignored, because HomeKit sends 0 when it turns the fan off and that must not change the cleaning power. Set <code>fanSpeed</code> to <code>false</code> to hide the slider. A robot shown as a switch has no slider. The mop behaviour of the Braava (<code>rankOverlap</code>) is not exposed.</p>
+<h2 id="when-homekit-shows-the-roomba-as-on" class="tsd-anchor-link">When Homekit shows the Roomba as on<a href="#when-homekit-shows-the-roomba-as-on" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>With <code>status</code> left on <code>auto</code>, the Roomba counts as on while a cleaning cycle runs. The robot reports the cycle in <code>cleanMissionStatus.cycle</code>: <code>clean</code> on i, j, s and Braava models, <code>quick</code> on 600 and 900 series, and <code>spot</code> for spot cleaning. Older versions only looked for <code>clean</code>, so 600 and 900 series robots never showed as on unless <code>status</code> was set by hand. Pick another value in <code>status</code> or <code>eveStatus</code> to override.</p>
+<h2 id="errors-in-the-log" class="tsd-anchor-link">Errors in the log<a href="#errors-in-the-log" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>When the robot reports an error, the log shows the code and the app text once, for example <code>reports error 2: Main brushes stuck</code>, and says when it clears.</p>
+<p>Error 32 (&quot;Smart map problem&quot;, issue #39) usually means the plugin sent an old map version for room-by-room cleaning. The robot changes the version whenever the map is edited or a whole-home clean runs. The plugin now reads the current version from the robot's <code>pmaps</code> field on every update, so the next start works. If error 32 keeps coming back, enable debug logging and open an issue with the <code>pmaps</code> and <code>lastCommand</code> lines.</p>
+<h2 id="for-contributors-and-agents" class="tsd-anchor-link">For contributors and agents<a href="#for-contributors-and-agents" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li>Checks: <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>.</li>
+<li>Test without a robot: <code>npm run mock</code> starts a simulated Roomba. <code>MOCK_ROOMBA_MODEL</code> picks <code>i7</code>, <code>j7</code>, <code>s9</code>, <code>980</code>, <code>690</code> or <code>m6</code>. See <code>tools/mock-roomba/README.md</code>.</li>
+<li>The pieces: <code>src/getRoombas.ts</code> finds robots and decides what they can do, <code>src/platformAccessory.ts</code> turns robot state into HomeKit services, <code>src/errors.ts</code> holds the error table.</li>
 </ul>
 <h2 id="todo" class="tsd-anchor-link">TODO:<a href="#todo" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
-<li>[ ] Support iOS 18 Features</li>
+<li>[ ] Braava mop behaviour (<code>rankOverlap</code>)</li>
 </ul>
 <h3 id="prerequisites" class="tsd-anchor-link">Prerequisites<a href="#prerequisites" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
@@ -248,6 +299,11 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li><a href="#plugin-information"><span>Plugin <wbr/>Information</span></a></li></ul></li>
 <li><a href="#supported-devices"><span>Supported <wbr/>Devices</span></a></li>
 <li><a href="#features"><span>Features:</span></a></li>
+<li><a href="#choosing-how-the-roomba-appears-in-the-home-app"><span>Choosing how the <wbr/>Roomba appears in the <wbr/>Home app</span></a></li>
+<li><a href="#cleaning-power-fan-speed"><span>Cleaning power (fan speed)</span></a></li>
+<li><a href="#when-homekit-shows-the-roomba-as-on"><span>When <wbr/>Homekit shows the <wbr/>Roomba as on</span></a></li>
+<li><a href="#errors-in-the-log"><span>Errors in the log</span></a></li>
+<li><a href="#for-contributors-and-agents"><span>For contributors and agents</span></a></li>
 <li><a href="#todo"><span>TODO:</span></a></li>
 <li>
 <ul>
