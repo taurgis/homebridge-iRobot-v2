@@ -41,17 +41,18 @@ npm run test:e2e      # one robot: start/stop, errors, battery, broken messages,
 npm run docker:down   # stops everything and deletes the test data
 ```
 
-There are four end-to-end suites. Each one is a script in `scripts/` that drives Homebridge the way the Home app would and breaks the mock robot on purpose. A *scenario* is one situation (for example "wrong robot password") with the checks for it.
+There are five end-to-end suites. Each one is a script in `scripts/` that drives Homebridge the way the Home app would and breaks the mock robot on purpose. A *scenario* is one situation (for example "wrong robot password") with the checks for it.
 
 | Command | What it covers | Needs |
 | --- | --- | --- |
 | `npm run test:e2e` | One robot, normal use: start and stop, quick toggling, errors, battery, cleaning power, a dropped and a vanished connection | `docker:up` |
-| `npm run test:e2e:faults` | Things going wrong: the robot's network goes away, the connection goes silent without closing, broken and odd messages, a message burst, a mission that ends by itself, a low battery, every error code, a Homebridge restart | `docker:up` |
+| `npm run test:e2e:faults` | Things going wrong: the robot's network goes away, the connection goes silent without closing, broken and odd messages, a message burst, a mission that ends by itself, a low battery, every error code, a Homebridge restart, the iRobot app taking the robot's one connection | `docker:up` |
 | `npm run test:e2e:config` | Settings and start-up: wrong password, missing fields, a robot that does not answer, a wrong address, the same robot twice, no robots, a failing cloud login, every option, wrong value types | `docker:up` |
+| `npm run test:e2e:cloud` | The iRobot cloud login against a mock cloud (the real login code runs, only the servers are fake): a good login, a wrong or locked account, a service that is down, slow or answers nonsense, the fallback to the second iRobot server, an account with no robots or an unreachable robot | `docker:up` |
 | `npm run test:e2e:fleet` | Six robots (one per model) at once: services per model, rooms, a map change, one robot away, a robot removed from the config | `docker:up:fleet` |
 | `npm run test:e2e:all` | All of the above, one after the other (about 40 minutes) | `docker:up:fleet` |
 
-The `faults`, `config` and `fleet` suites run every scenario even when an earlier one failed, and print a summary at the end. To run only the scenarios whose title contains some text: `E2E_ONLY="wrong password" npm run test:e2e:config`. Each scenario puts the stack in a known state first, so scenarios can run alone.
+The `faults`, `config`, `cloud` and `fleet` suites run every scenario even when an earlier one failed, and print a summary at the end. To run only the scenarios whose title contains some text: `E2E_ONLY="wrong password" npm run test:e2e:config`. Each scenario puts the stack in a known state first, so scenarios can run alone.
 
 To try every robot model at once and look for problems between robots, start the *fleet*: six mock robots (i7, j7, s9, 980, 690 and the Braava m6) in one Homebridge.
 

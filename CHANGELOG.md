@@ -1,3 +1,8 @@
+### Unreleased (14)
+- Mock Roomba: it now acts like a real robot when two clients want its one connection: the client that is connected stays and the newcomer is cut off (before, the newest client won). `POST /app-session` and `POST /app-session-end` play the iRobot app holding the connection. New environment variable `MOCK_ROOMBA_SLOT` (`first` or `newest`).
+- Mock iRobot cloud (`tools/mock-roomba/cloud.mjs`): a fake Gigya login and iRobot robot list, started with `MOCK_CLOUD_PORT`. It can answer well or badly (wrong or locked account, a service that is down, slow, or answering nonsense, an empty account). The control routes are `POST /cloud` and `GET /cloud-status`.
+- Tests: new end-to-end suite `npm run test:e2e:cloud`, and two new scenarios in `test:e2e:faults` for the iRobot app taking the connection. In Docker the plugin's real login code runs against the mock cloud: the three iRobot host names lead to the mock and its certificate is trusted. These checks found no plugin bug; the mock was the part that was wrong.
+
 ### Unreleased (13)
 - **Fixed:** a setting of the wrong kind in a hand-written `config.json` (for example `"status": 42` or `"fanSpeed": "yes"`) made every state update fail silently, so HomeKit never changed. Such values now fall back to the default.
 - **Fixed:** the same `blid` twice in `roombas` created two connections that kept taking the robot from each other. Only the first entry is used; the second is logged as an error.

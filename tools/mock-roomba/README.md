@@ -49,6 +49,10 @@ Set `MOCK_ROOMBA_CONTROL_PORT` (for example `8080`) to start a small web server 
 | `POST /bump-map` | | New map version, so a room mission with the old one gets error 32 |
 | `POST /drop` | | Close the client's connection; it may reconnect at once |
 | `POST /offline` | `{ "seconds": 30 }` | Close the connection and refuse new ones for this long |
+| `POST /app-session` | `{ "seconds": 40 }` | The iRobot app takes the robot's one connection: the plugin is disconnected and every new attempt is cut off until the time is over |
+| `POST /app-session-end` | | The app lets go, so the plugin can connect again |
+| `GET /cloud-status` | | State of the mock cloud: account e-mail, robots, per-service modes and the requests it received |
+| `POST /cloud` | `{ "modes": { "gigya": "down" }, "robots": [...], "reset": true }` | Change the mock cloud (see below) |
 | `POST /freeze` | `{ "seconds": 200 }` | Go silent without closing the connection (a robot whose Wi-Fi died): no state, no ping answers, commands are lost, new connections are refused. The plugin's MQTT client notices after its keep-alive of about 2 minutes. At the end the connection is closed |
 | `POST /raw` | `{ "payload": "not json" }` | Publish any text as a state message |
 | `POST /raw-state` | `{ "state": { "batPct": null } }` | Publish this as the `reported` state, with nothing else filled in |
@@ -56,6 +60,16 @@ Set `MOCK_ROOMBA_CONTROL_PORT` (for example `8080`) to start a small web server 
 The `/raw` and `/raw-state` routes publish exactly what you send and nothing else, so a normal state message does not overwrite it. Every other `POST` publishes the new state.
 
 `MOCK_ROOMBA_NAME` sets the robot name.
+
+## One connection at a time
+
+A real robot serves one local connection. In the mock, the client that is connected stays, and a second client is cut off at once without an MQTT answer (what the real firmware does here is a guess). Set `MOCK_ROOMBA_SLOT=newest` for the old behaviour, where the newcomer takes the connection. `POST /app-session` plays the iRobot app: it closes the plugin's connection and refuses new ones for the given seconds.
+
+## Mock iRobot cloud
+
+The plugin's cloud login (`src/discovery/cloudLogin.ts`) talks to two services: Gigya checks the e-mail and password, and iRobot's server trades the proof for the robot list with every robot's local password. `cloud.mjs` fakes both. Set `MOCK_CLOUD_PORT` (443 in Docker), `MOCK_CLOUD_EMAIL` (default `mock@example.com`) and `MOCK_CLOUD_PASSWORD` (default `mock-cloud-password`). The account lists this mock robot.
+
+`POST /cloud` sets how each service answers: `{ "modes": { "gigya": "...", "irobot1": "...", "irobot2": "..." } }` with one of `ok`, `bad-credentials`, `locked`, `down` (HTTP 503), `garbage` (not JSON), `slow` (8 seconds), `missing-fields` (Gigya) or `no-robots` (iRobot). `robots` replaces the robot list, `email` and `password` replace the account, `reset` puts everything back. The plugin only reaches the mock if the real host names lead to it: `docker-compose.yml` does that for the Homebridge container, and `GET /cloud-ca.pem` serves the certificate to trust.
 
 ## Run locally
 

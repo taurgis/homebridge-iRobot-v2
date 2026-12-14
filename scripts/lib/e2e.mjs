@@ -119,11 +119,12 @@ const NO_RESPONSE = -70402;
 
 // --- The mock robots ---------------------------------------------------------------------------------------------------
 
-/** Call the control API of mock `n`. `GET /status` returns the robot state, every other route is a POST. */
+/** Call the control API of mock `n`. `GET /status` returns the robot state, `GET /cloud-status` the state of the mock cloud, every other route is a POST. */
 export async function mock(n, path, body) {
+    const isRead = path === '/status' || path === '/cloud-status';
     const response = await fetch(`${controlUrl(n)}${path}`, {
-        method: path === '/status' ? 'GET' : 'POST',
-        body: path === '/status' ? undefined : JSON.stringify(body ?? {}),
+        method: isRead ? 'GET' : 'POST',
+        body: isRead ? undefined : JSON.stringify(body ?? {}),
     });
 
     return response.json();
