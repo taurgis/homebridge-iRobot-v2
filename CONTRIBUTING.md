@@ -1,0 +1,69 @@
+# Contributing
+
+This plugin lets Homebridge control iRobot Roomba and Braava robots. You can develop and test it without owning a robot, because the repository contains a simulated robot (the *mock Roomba*) and a Docker setup that runs Homebridge against it.
+
+## What you need
+
+- Node.js 20.19 or newer (22 or 24 recommended)
+- Docker with Compose, only if you want to run the full setup
+
+Install the dependencies once with `npm ci`.
+
+## The four checks
+
+CI runs these on every pull request. Run them locally before you push:
+
+```sh
+npm run lint        # code style (ESLint)
+npm run typecheck   # TypeScript types, no output files
+npm test            # unit and mock-robot tests (vitest)
+npm run build       # compiles src/ to dist/
+```
+
+## Testing without a robot
+
+A real Roomba exposes an MQTT server (MQTT is a lightweight publish/subscribe protocol) over TLS on port 8883. The plugin connects to it with the library `@karlvr/dorita980`, reads the robot's reported state, and publishes commands such as `start` or `dock`. The mock Roomba in `tools/mock-roomba/` offers the same interface, so the plugin cannot tell the difference. See [its README](tools/mock-roomba/README.md) for the robot models, error codes and environment variables.
+
+There are two ways to use it.
+
+### 1. Automated tests (no Docker)
+
+`npm test` starts a mock robot on a random port inside the test and connects to it with the same client library the plugin uses. Add a test here when you change how the plugin reads state or sends commands.
+
+### 2. The full stack (Docker)
+
+This runs a real Homebridge 2 container with your build of the plugin, next to a mock robot, and checks that a HomeKit "turn on" really starts the robot.
+
+```sh
+npm run docker:up     # builds the plugin, packs it, starts mock robot + Homebridge
+npm run test:e2e      # switches the robot on and off through Homebridge and checks the result
+npm run docker:down   # stops everything and deletes the test data
+```
+
+While the stack runs:
+
+- Homebridge UI: <http://localhost:8581>. Create the admin user on first visit (the end-to-end test creates `admin` / `admin` itself).
+- Homebridge logs: `docker compose logs -f homebridge`
+- Mock robot logs: `docker compose logs -f mock-roomba`
+- HomeKit pairing code for the test bridge: `134-52-871`
+
+After you change code, run `npm run docker:down && npm run docker:up` so the container gets the new build. The plugin is installed from a tarball when the container starts, so the volume must be fresh.
+
+#### Home Assistant (optional)
+
+`docker compose --profile homeassistant up -d` also starts Home Assistant on <http://localhost:8123>. Use it to check how the mock looks to another client: add the built-in *iRobot Roomba* integration with host `172.28.0.10`, BLID `MOCKBLID0001` and password `mock-password`. Pairing Homebridge itself into Home Assistant over HomeKit needs mDNS (local device discovery), which does not cross Docker's bridge network. On Linux you can add `network_mode: host` to both services for that.
+
+#### Limits
+
+The mock is built from the public protocol notes of dorita980, roombapy and the Home Assistant integration. It has no firmware of a real robot, so it cannot reveal firmware quirks. If a user reports a firmware-specific problem, capture the robot's state messages (with the user's consent, and with BLIDs and passwords removed) and add a scenario to the mock.
+
+## Changing the config schema
+
+`config.schema.json` describes the settings form in the Homebridge UI. Two rules, both checked by `test/configSchema.test.ts`:
+
+- Mark required fields with a `required` array on the object, never with `"required": true` on the field. The second form is an old JSON Schema draft that makes the UI report "config validation failed".
+- Every option that has a default must stay optional, and the code in `src/` must fall back to the same default when the option is missing. People who edit `config.json` by hand leave options out.
+
+## Releases
+
+The npm dist-tag is chosen from the version in `package.json` (a suffix such as `-alpha.1` publishes under `alpha`, anything else under `latest`). This keeps pre-releases away from people on the stable version. See `.github/workflows/publish.yml`.

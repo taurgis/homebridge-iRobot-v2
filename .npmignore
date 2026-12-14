@@ -135,3 +135,13 @@ dist
 .yarn/unplugged
 .yarn/build-state.yml
 .pnp.*
+
+# Repository-only files
+/docker
+/scripts
+/docker-compose.yml
+/tools
+/test
+/AGENTS.md
+/docs
+.idea

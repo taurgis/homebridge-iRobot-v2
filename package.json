@@ -13,7 +13,7 @@
     "url": "https://github.com/taurgis/homebridge-iRobot-v2/issues"
   },
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || ^24.0.0",
+    "node": "^20.19.0 || ^22.13.0 || ^24.0.0 || ^26.0.0",
     "homebridge": "^1.8.0 || ^2.0.0"
   },
   "main": "dist/index.js",
@@ -25,7 +25,11 @@
     "build": "rimraf ./dist && tsc && chmod -R 755 dist/scripts",
     "watch": "npm run build && npm link && nodemon",
     "prepublishOnly": "npm run lint && npm run build && npm test",
-    "mock": "node tools/mock-roomba/server.mjs"
+    "mock": "node tools/mock-roomba/server.mjs",
+    "docker:pack": "npm run build && npm pack --pack-destination docker && mv docker/homebridge-irobot-v2-*.tgz docker/homebridge-irobot-v2.tgz",
+    "docker:up": "npm run docker:pack && docker compose up -d --build",
+    "docker:down": "docker compose down -v",
+    "test:e2e": "node scripts/e2e-docker.mjs"
   },
   "keywords": [
     "homebridge-plugin",

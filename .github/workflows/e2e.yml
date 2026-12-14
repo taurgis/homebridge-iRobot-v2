@@ -1,0 +1,32 @@
+name: End-to-end (Docker)
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci
+      - name: Start Homebridge and the mock Roomba
+        run: npm run docker:up
+      - name: Drive the robot through Homebridge
+        run: npm run test:e2e
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: npm run docker:down
