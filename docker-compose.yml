@@ -137,7 +137,8 @@ services:
         ipv4_address: 172.28.0.16
 
   homebridge:
-    image: homebridge/homebridge:latest
+    # `HOMEBRIDGE_IMAGE=homebridge/homebridge:beta` tests the next Homebridge release (the e2e workflow does both).
+    image: ${HOMEBRIDGE_IMAGE:-homebridge/homebridge:latest}
     depends_on:
       mock-roomba:
         condition: service_healthy

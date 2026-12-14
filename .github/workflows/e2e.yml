@@ -11,8 +11,18 @@ on:
 
 jobs:
   e2e:
+    name: e2e (Homebridge ${{ matrix.homebridge }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # `latest` is the Homebridge everybody runs. `beta` is the next release: a failure there is an early warning,
+        # so it does not block a pull request (the job shows as passed, read its log).
+        homebridge: [latest, beta]
+    continue-on-error: ${{ matrix.homebridge == 'beta' }}
+    env:
+      HOMEBRIDGE_IMAGE: homebridge/homebridge:${{ matrix.homebridge }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

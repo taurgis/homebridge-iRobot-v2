@@ -1,3 +1,8 @@
+### Unreleased (15)
+- **Breaking:** Node.js 20 is no longer supported (it reached its end of life in April 2026). The plugin needs Node.js 22.13, 24 or 26, the lines the Homebridge team supports. CI tests exactly these.
+- **Verified by Homebridge:** checked the plugin against the current requirements and fixed the gaps: the `supports-hap` keyword is added, the settings form and the custom UI no longer load a picture from another site (the logo is part of the package), and `test/verifiedByHomebridge.test.ts` keeps the automatable requirements true.
+- Tests: the end-to-end suites also run against the Homebridge `beta` image (an early warning, it does not block a pull request) and fail when Homebridge logs "illegal value" or "deprecated" about the plugin. The plugin passed on Homebridge 2.5.1 and 2.6.0-beta.22.
+
 ### Unreleased (14)
 - Mock Roomba: it now acts like a real robot when two clients want its one connection: the client that is connected stays and the newcomer is cut off (before, the newest client won). `POST /app-session` and `POST /app-session-end` play the iRobot app holding the connection. New environment variable `MOCK_ROOMBA_SLOT` (`first` or `newest`).
 - Mock iRobot cloud (`tools/mock-roomba/cloud.mjs`): a fake Gigya login and iRobot robot list, started with `MOCK_CLOUD_PORT`. It can answer well or badly (wrong or locked account, a service that is down, slow, or answering nonsense, an empty account). The control routes are `POST /cloud` and `GET /cloud-status`.
