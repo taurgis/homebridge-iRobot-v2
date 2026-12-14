@@ -32,9 +32,16 @@ So a room switch appears only after that room has been cleaned once from the iRo
   room. Turning one on selects its map as the active map, adds the region to `activeRooms` and switches the
   main service to room-by-room mode ([[accessory]]). Turning the last one off switches back to
   cleaning everywhere. Only one map is active at a time.
-- Every learned or updated map rebuilds the room switches and clears the selection (`activeRooms`
-  becomes empty). Room mode itself is not reset by that, so the mode can say "room by room" with no
-  room selected; starting then does nothing and logs a warning ([[accessory]]).
+- Every learned or updated map rebuilds the room switches (`updateRooms`) but keeps the selection:
+  `keepKnownRooms` drops only the selected rooms that are no longer on the active map. If that leaves
+  nothing selected, room mode switches back to cleaning everywhere. Otherwise room mode is not touched,
+  so the mode can say "room by room" with no room selected; starting then does nothing and logs a
+  warning ([[accessory]]).
+- A room switch is always found by its subtype (`roomSwitchSubtype`), never by name, like every other
+  service (architecture decision D4). A switch whose room left the saved maps is removed.
+- `updateRooms` must not call `removeAllListeners()` on a switch: HAP-NodeJS keeps its own `change`
+  listener there that tells HomeKit about changes made by another device or automation. `onSet` and
+  `onGet` replace the earlier handlers by themselves.
 - Starting a clean in room-by-room mode sends `cleanRoom` with `ordered: 1`, the active map's
   `pmap_id` and `user_pmapv_id`, and the full region objects of the selected rooms, in the order the
   user switched them on (`ordered: 1` makes the robot follow that order).
@@ -51,7 +58,7 @@ to try again ([[errors]]). The mock reproduces this ([[mock-roomba]]).
 
 ## Checked by
 
-`test/rooms.test.ts` (selection), `test/accessory.test.ts` (the region list that is sent),
+`test/rooms.test.ts` (selection, subtypes, `keepKnownRooms`), `test/accessory.test.ts` (the region list that is sent, room switch identity and cleanup),
 `test/plugin.test.ts` (map version refresh), `test/mockRobot.test.ts` (error 32 in the mock).
 
 ## Known limits
