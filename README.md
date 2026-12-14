@@ -1,5 +1,5 @@
 <p align="center">
- <a href="https://github.com/taurgis/homebridge-iRobo-v2"><img alt="Homebridge iRobot" src="https://user-images.githubusercontent.com/75853497/143301930-e2f3bc9a-9f0d-4e03-95f8-c69769712ca5.png" width="600px"></a>
+ <a href="https://github.com/taurgis/homebridge-iRobot-v2"><img alt="Homebridge iRobot" src="https://user-images.githubusercontent.com/75853497/143301930-e2f3bc9a-9f0d-4e03-95f8-c69769712ca5.png" width="600px"></a>
 </p>
 <span align="center">
 
@@ -7,11 +7,11 @@
 
 A Homebridge plugin to integrate iRobot Roombas into HomeKit.
 
-This plugin is based on <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a>, but since this plugin has not gotten
-any updates for a long time, I decided to create a new plugin based on the old one. This plugin is not compatible with the old one, so you have 
-to remove the old plugin and install this one. The general idea for this new plugin is to make fix reported bugs and keep it up to date where necessary.
+This plugin is based on <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a>, but that plugin has not had an update for a long time, so this is a new plugin built on top of it. It is not compatible with the old one: remove the old plugin first, then install this one. The goal is to fix reported bugs and keep the plugin up to date.
 
-Once the latest iOS 18 update is released, I will update the plugin to support the new features (if possible).
+It needs **Homebridge 2.0 or newer** and **Node.js 20.19, 22.13, 24 or 26** (or newer within those lines). On Homebridge 1.x, stay on the previous plugin version.
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/taurgis)
 
  
 [![downloads](https://img.shields.io/npm/dt/homebridge-irobot-v2)](https://npmcharts.com/compare/homebridge-irobot-v2?log=true&interval=1&minimal=true)
@@ -32,6 +32,7 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
   - downloads a device list if your iRobot credentials are supplied
   - controls your devices locally
   - listens for real-time device updates when controlled externally
+  - finds your robots inside the Homebridge process, so it works on Linux, macOS and Windows alike
 
 ## Supported Devices
 > Don't See Your Device Below?
@@ -72,9 +73,9 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
   - [x] Custom UI For Viewing Devices
   - [x] On/Off Control
   - [x] Room-By-Room Control On Models That Support It (Only Tested When Using One Map)
-  - [x] Auto-Dicovery Of All Devices On Your Acount
-  - [x] Battery Percent/Charging ifo
-  - [x] Binfull Detection In The Form Of Filter/Contact/Motion Sensor
+  - [x] Auto-Discovery Of All Devices On Your Account
+  - [x] Battery Percent/Charging Info
+  - [x] Bin Full Detection In The Form Of Filter/Contact/Motion Sensor
   - [x] Stuck Sensor
   - [x] Robot errors in the Homebridge log, with the text the iRobot app shows
   - [x] Show the Roomba as a fan or as a switch
@@ -127,9 +128,14 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ## For contributors and agents
 
-- Checks: `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. See `CONTRIBUTING.md`.
-- Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See `tools/mock-roomba/README.md`.
+You can develop the plugin without owning a robot. The repository has a *mock Roomba* (a program that pretends to be a robot) and a Docker setup that runs Homebridge 2 against it.
+
+- Start with [`CONTRIBUTING.md`](CONTRIBUTING.md). It explains the setup step by step. AI coding agents should read [`AGENTS.md`](AGENTS.md) first.
+- Checks (CI runs all of them on Node 20, 22, 24 and 26): `node scripts/spec-graph-check.mjs`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Test without a robot: `npm run mock` starts a simulated Roomba. `MOCK_ROOMBA_MODEL` picks `i7`, `j7`, `s9`, `980`, `690` or `m6`. See [`tools/mock-roomba/README.md`](tools/mock-roomba/README.md).
+- Test the whole stack: `npm run docker:up`, then `npm run test:e2e` (switches the mock robot on and off through a real Homebridge container), then `npm run docker:down`. Needs Docker.
 - The pieces: `src/discovery/` finds robots (cloud login, network lookup) and decides what they can do, `src/accessory/` turns robot state into HomeKit services (start with `roombaAccessory.ts`), `src/errors.ts` holds the error table.
+- Specs: the folder [`specs/`](specs/) holds short Markdown files that explain what each part of the plugin is meant to do and why (the ThinkRail method). Read [`goal-and-requirements.md`](goal-and-requirements.md) and [`architecture.md`](architecture.md) first.
 
 ## TODO: 
   
@@ -137,7 +143,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ### Prerequisites
 
-- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (version 2.0 or newer) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.
+- To use this plugin, you will need to already have [Homebridge](https://homebridge.io) (version 2.0 or newer) installed on Node.js 20.19+, 22.13+, 24 or 26. Refer to the link for more information and installation instructions.
 
 
 ### Setup
@@ -160,6 +166,12 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 - To [homebridge-Meross](https://github.com/bwp91/homebridge-meross) of which I based this readme, wiki, and homebridge-ui off of
 - To [homebridge-IRobot](https://github.com/bloomkd46/homebridge-iRobot) which this plugin is based off of
 - To [Dorita980](https://github.com/koalazak/dorita980) Who cracked the iRobot API
+
+### Support
+
+If this plugin is useful to you, you can support its development.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/taurgis)
 
 ### Disclaimer
 
