@@ -10,3 +10,4 @@ Homebridge platform plugin for iRobot Roomba robots, using the local MQTT API th
 - Publishing: the version decides the npm dist-tag (a `-` suffix means `alpha`, otherwise `latest`); see `.github/workflows/publish.yml`.
 - The mock mirrors real robots: `cycle` is `clean` (i/j/s/Braava) or `quick` (600/900); `pmaps` is `[{ "<pmap_id>": "<user_pmapv_id>" }]`. Keep new mock behaviour based on public sources (dorita980, Roomba980-Python, roombapy, Home Assistant) and say where it is a guess.
 - Cached accessories: HomeKit services live in Homebridge's cache. When you change a service type, remove the old service in code (see `getMainService`), or users get duplicate tiles.
+- Cleaning power (`src/cleaningPower.ts`): the robot's own state decides whether the slider exists (`cap.carpetBoost` plus `carpetBoost`, or `padWetness`). Add new settings there and to the mock (`delta` in `tools/mock-roomba/robot.mjs`).

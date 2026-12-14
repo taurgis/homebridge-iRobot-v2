@@ -6,6 +6,7 @@ const eventEmitter = new events.EventEmitter();
 import { Robot } from './getRoombas';
 import dorita980 from '@karlvr/dorita980';
 import { describeError, ERROR_SMART_MAP } from './errors';
+import { CARPET_MODE_NAMES, getPowerKind, getPowerSpeed, PowerKind, speedToCarpetMode, speedToWetness } from './cleaningPower';
 
 /** Values of `cleanMissionStatus.cycle` that mean the robot is working. */
 const CLEANING_CYCLES = ['clean', 'quick', 'spot'];
@@ -55,6 +56,8 @@ export class iRobotPlatformAccessory {
     private active = false;
     private lastStatus = { cycle: '', phase: '' };
     private lastError = 0;
+    private powerKind: PowerKind | undefined;
+    private powerSpeed = 66;
     private lastCommandStatus = { pmap_id: null };
     private state = 0;
     private binFull = 0;
@@ -295,6 +298,7 @@ export class iRobotPlatformAccessory {
     updateRoombaState(data) {
         this.logRobotError(data.cleanMissionStatus.error);
         this.refreshMapVersions(data.pmaps);
+        this.updatePower(data);
 
         if (data.cleanMissionStatus.cycle !== this.lastStatus.cycle || data.cleanMissionStatus.phase !== this.lastStatus.phase) {
             eventEmitter.emit('state');
@@ -323,6 +327,68 @@ export class iRobotPlatformAccessory {
 
         this.updatePlatformAccessoryInternalState(data);
         this.updatePlatformAccessoryCharacteristics();
+    }
+
+    /**
+     * Show the cleaning power (carpet boost or pad wetness) as the fan's speed slider.
+     *
+     * The robot tells us in its state which setting it has, so the slider is added on the first update that shows one.
+     * A switch has no slider, and `fanSpeed: false` turns the slider off.
+     *
+     * @param data - The reported robot state
+     */
+    private updatePower(data) {
+        const kind = getPowerKind(data);
+        const speed = getPowerSpeed(data);
+
+        if (!kind || speed === undefined || this.isSwitch || this.platform.config.fanSpeed === false) {
+            return;
+        }
+
+        this.powerSpeed = speed;
+
+        if (!this.powerKind) {
+            this.powerKind = kind;
+            this.service.getCharacteristic(this.platform.Characteristic.RotationSpeed)
+                .setProps({ minValue: 0, maxValue: 100, minStep: 1 })
+                .onGet(() => this.powerSpeed)
+                .onSet(this.setPower.bind(this));
+            this.platform.log.info(this.device.name, kind === 'wetness' ? 'has pad wetness control' : 'has carpet boost control',
+                '(fan speed in the Home app)');
+        }
+        this.service.updateCharacteristic(this.platform.Characteristic.RotationSpeed, speed);
+    }
+
+    /** Handle a change of the fan speed slider in HomeKit. A value of 0 is HomeKit turning the fan off, which is ignored. */
+    private async setPower(value: CharacteristicValue) {
+        const speed = value as number;
+
+        if (!this.accessory.context.connected || speed === 0) {
+            return;
+        }
+
+        try {
+            if (this.powerKind === 'wetness') {
+                const wetness = speedToWetness(speed);
+
+                this.platform.log.info('Setting pad wetness of', this.device.name, 'to', wetness.disposable);
+                await (this.roomba.setPreferences as unknown as (args: object) => Promise<unknown>)({ padWetness: wetness });
+            } else {
+                const mode = speedToCarpetMode(speed);
+
+                this.platform.log.info('Setting cleaning power of', this.device.name, 'to', CARPET_MODE_NAMES[mode]);
+                if (mode === 'eco') {
+                    await this.roomba.setCarpetBoostEco();
+                } else if (mode === 'auto') {
+                    await this.roomba.setCarpetBoostAuto();
+                } else {
+                    await this.roomba.setCarpetBoostPerformance();
+                }
+            }
+            this.powerSpeed = speed <= 33 ? 33 : speed <= 66 ? 66 : 100;
+        } catch (err) {
+            this.platform.log.error('Could not change the cleaning power of', this.device.name, String(err));
+        }
     }
 
     /**

@@ -156,6 +156,12 @@
         ],
         "description": "How the Roomba appears in the Home app. A switch has no room mode control: turning on a room switch selects room-by-room cleaning. Remove the accessory from the Homebridge cache after changing this if the old tile stays."
       },
+      "fanSpeed": {
+        "title": "Cleaning Power Slider",
+        "type": "boolean",
+        "default": true,
+        "description": "Show the fan speed slider for the cleaning power: Eco, Automatic or Performance on Roombas with carpet boost, and pad wetness on a Braava. Only used when the Roomba is shown as a fan."
+      },
       "lowBattery": {
         "title": "Low Battery Warning",
         "type": "integer",

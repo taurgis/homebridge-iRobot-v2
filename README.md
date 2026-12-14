@@ -77,6 +77,7 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
   - [x] Stuck Sensor
   - [x] Robot errors in the Homebridge log, with the text the iRobot app shows
   - [x] Show the Roomba as a fan or as a switch
+  - [x] Cleaning power slider: carpet boost modes on Roombas, pad wetness on a Braava
   - [x] Verified By Homebridge
   
 ## Choosing how the Roomba appears in the Home app
@@ -93,6 +94,17 @@ By default the plugin shows the Roomba as a **fan**. Siri treats it like any fan
 A switch has no room-mode control. Turn on a room switch and the plugin cleans room by room; with no room switch on, it cleans everywhere. If you change `accessoryType`, the plugin replaces the old tile by itself. If the old tile stays visible, remove the accessory in the Homebridge settings and restart.
 
 **Apple's robot vacuum type (iOS 18.4, issue #50) is not available.** Apple built it on Matter, a different protocol from the HomeKit Accessory Protocol (HAP) that Homebridge plugins use. iRobot has been adding Matter to newer Roombas itself, so a Matter-capable robot can show up as a vacuum without this plugin. See [MacRumors on Roomba Matter support](https://www.macrumors.com/2025/12/29/ROOMBA-VACUUMS-MATTER-INTEGRATION/).
+
+## Cleaning power (fan speed)
+
+When the Roomba is shown as a fan, the fan speed slider in the Home app sets how hard it cleans. The robot tells the plugin which setting it has, so the slider only appears on robots that have one:
+
+| Robot | What the slider sets | Lower third | Middle third | Upper third |
+| --- | --- | --- | --- | --- |
+| Roomba with carpet boost (`cap.carpetBoost` is 1) | `carpetBoost` and `vacHigh` | Eco | Automatic | Performance |
+| Braava with a pad (`padWetness` in the state) | `padWetness`, the water the pad gets | 1 (low) | 2 | 3 (high) |
+
+The slider sits at 33, 66 or 100 to match the robot. Setting it to 0 is ignored, because HomeKit sends 0 when it turns the fan off and that must not change the cleaning power. Set `fanSpeed` to `false` to hide the slider. A robot shown as a switch has no slider. The mop behaviour of the Braava (`rankOverlap`) is not exposed.
 
 ## When Homekit shows the Roomba as on
 
@@ -112,7 +124,7 @@ Error 32 ("Smart map problem", issue #39) usually means the plugin sent an old m
 
 ## TODO: 
   
-  - [ ] Fan speed (`carpetBoost`, `vacHigh`) and Braava pad wetness controls
+  - [ ] Braava mop behaviour (`rankOverlap`)
 
 ### Prerequisites
 
