@@ -16,7 +16,7 @@ export function getRoombas(email: string, password: string, log: Logger, config:
         try {
             robots = JSON.parse(Robots);
             log.debug(Robots);
-        } catch (e) {
+        } catch {
             log.error('Failed to login to iRobot, see below for details');
             log.error(Robots);
         }
@@ -47,7 +47,7 @@ export function getRoombas(email: string, password: string, log: Logger, config:
                 robot.info = robotInfo;
 
                 goodRoombas.push(robot);
-            } catch (e) {
+            } catch {
                 try {
                     log.error('Failed to connect roomba:', robot.name, 'with error:', robotIP);
                     log.error('This usually happens if the Roomba is not on the same network as Homebridge, or the Roomba is not reachable from the network');

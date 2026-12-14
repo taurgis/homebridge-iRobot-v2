@@ -4,6 +4,7 @@
 name: Package
 permissions:
   contents: write
+  id-token: write
   pull-requests: write
 on:
   release:
@@ -13,11 +14,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Setup node file to publish to npm
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '16.x'
+          node-version: '22.x'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Update changelog
@@ -33,10 +34,10 @@ jobs:
           git config --local user.name "github-actions"
           git add --all
           if [ -z "$(git status --porcelain)" ]; then 
-             echo "::set-output name=push::false"
+             echo "push=false" >> "$GITHUB_OUTPUT"
           else
              git commit -m "Updated Changelog" -a
-             echo "::set-output name=push::true"
+             echo "push=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Update Package Version
@@ -54,7 +55,13 @@ jobs:
            github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Lint, test and build
+        run: |
+          npm run lint
+          npm test
+          npm run build
 
       - name: Publish Beta to npm
         if: github.event.release.prerelease == true

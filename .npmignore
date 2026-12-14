@@ -7,10 +7,12 @@ src
 .github
 
 # eslint
-.eslintrc
+eslint.config.mjs
 
 # typescript
 tsconfig.json
+test
+vitest.config.mts
 
 # vscode
 .vscode
