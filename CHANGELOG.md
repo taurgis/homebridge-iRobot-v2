@@ -1,3 +1,12 @@
+### Unreleased (11)
+- **Fixed:** the *Robots* list in the plugin settings was empty since the form layout change (no entries, no *Add robot* button), so robots could not be added or edited in the Homebridge UI. The layout now describes one robot explicitly.
+- **Fixed:** a command to a robot that is not connected is refused (the Home app shows "No Response") instead of being accepted and dropped, which left the tile on although the robot never started. This also covers the cleaning power slider.
+- **Fixed:** turning the robot on again within 5 seconds of turning it off no longer sends it back to the dock.
+- **Fixed:** after a reconnect storm (for example a router restart) the plugin waited a flat 5 minutes. It now waits 30 seconds, then 1, 2 and 5 minutes, and starts over once a connection works.
+- **Fixed:** a battery level that is missing, not a number or outside 0 to 100 no longer reaches HomeKit (it caused warnings in the Homebridge log); the last known level stays.
+- **Changed:** room switches are called `<robot name> Room <id>` (`Zone` for zones, `Map <n>` when there is more than one map) instead of `Map 0 Room 1 rid`, and entries that are not rooms no longer become switches called "undefined". Existing switches are renamed at the next start.
+- Mock Roomba: a control API (errors, stuck, battery, bin, drop, offline, broken messages), `MOCK_ROOMBA_NAME`, and a Docker `fleet` profile with all six models. New `npm run test:e2e:fleet`, `npm run docker:up:fleet` and `npm run screenshots`; `npm run test:e2e` covers many more scenarios.
+
 ### Unreleased (10)
 - Settings form: options are grouped into Account, Display, Behavior and Advanced (collapsed). Titles and descriptions are short sentences, typos are fixed ("defualt", "Homekit"), and `roombas[].multiRoom` defaults to `false`. No option was renamed or removed, so existing `config.json` files keep working.
 - Tooling: `npm run lint` now checks `test/`, `tools/` and `scripts/` too, with one code style (4 spaces, semicolons) and naming rules. The `watch` script and `nodemon.json` are removed; use the Docker setup (`npm run docker:up`) to try the plugin in Homebridge.

@@ -1,4 +1,4 @@
-import type { LastCommand, SavedMap } from './types/robotState';
+import type { LastCommand, MapRegion, SavedMap } from './types/robotState';
 
 /**
  * Room switches: which rooms are selected for the next room-by-room clean.
@@ -29,6 +29,23 @@ export function setRoomActive(activeRooms: string[], key: string, on: boolean): 
 }
 
 /**
+ * The name of a room switch in HomeKit, for example `Roomba i7 Room 3`. The robot's name comes first, because the
+ * Homebridge UI lists every service on its own tile and the switches of two robots would otherwise look the same.
+ * A second map adds `Map <n>` (counted from 1) so the rooms of different maps stay apart. A zone (`zid`) is called a zone.
+ *
+ * @param robotName - The name of the robot
+ * @param mapIndex - The index of the map in the saved maps (from 0)
+ * @param mapCount - How many maps are saved
+ * @param region - The room
+ */
+export function roomSwitchName(robotName: string, mapIndex: number, mapCount: number, region: MapRegion): string {
+    const kind = region.type === 'zid' ? 'Zone' : 'Room';
+    const map = mapCount > 1 ? ` Map ${mapIndex + 1}` : '';
+
+    return `${robotName}${map} ${kind} ${region.region_id}`;
+}
+
+/**
  * The subtype of a room switch: `<map index>:<region_id>:<type>`.
  *
  * A subtype is the stable id of a HomeKit service on one accessory. The display name of the switch is not stable,
@@ -41,6 +58,13 @@ export function roomSwitchSubtype(mapIndex: number, regionId: string | undefined
 /** True for a subtype made by `roomSwitchSubtype` (two colons). Other services use names such as `Main-Service`. */
 export function isRoomSwitchSubtype(subtype: string | undefined): boolean {
     return subtype !== undefined && /^\d+:[^:]*:[^:]*$/.test(subtype);
+}
+
+/** True for something that can be a room: an object with a `region_id` and a `type`. */
+function isRoom(region: unknown): region is MapRegion {
+    const { region_id: id, type } = (region ?? {}) as MapRegion;
+
+    return id !== undefined && id !== null && type !== undefined && type !== null;
 }
 
 /** The minimum a saved map needs for this module: the rooms (regions) it holds. */
@@ -88,7 +112,8 @@ export function keepKnownRooms(activeRooms: string[], maps: MapWithRegions[], ac
  */
 export function mergeMapUpdate(maps: SavedMap[] | undefined, lastCommand: LastCommand): SavedMap[] {
     const saved = maps ?? [];
-    const regions = lastCommand.regions ?? [];
+    // A robot (or a broken message) can send entries that are not rooms. They would become switches called "undefined".
+    const regions = (Array.isArray(lastCommand.regions) ? lastCommand.regions : []).filter(isRoom);
     const mapIndex = saved.findIndex(map => map.pmap_id === lastCommand.pmap_id);
 
     if (mapIndex === -1) {

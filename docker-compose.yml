@@ -3,6 +3,7 @@
 #   npm run docker:up                                   # build + pack the plugin, start mock + Homebridge
 #   npm run test:e2e                                    # switch the robot on/off through Homebridge
 #   docker compose --profile homeassistant up -d        # also start Home Assistant
+#   docker compose --profile fleet up -d                # also start five more robots (j7, s9, 980, 690, m6)
 #   npm run docker:down
 #
 # Homebridge UI: http://localhost:8581. HomeKit pin: 134-52-871. See CONTRIBUTING.md.
@@ -21,6 +22,10 @@ services:
       MOCK_ROOMBA_IP: 172.28.0.10
       # Real milliseconds per simulated minute of robot time.
       MOCK_ROOMBA_TICK_MS: "2000"
+      # The control API (see tools/mock-roomba/README.md): inject errors, drop the connection, and so on.
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9001:8080"
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8883'"]
       interval: 2s
@@ -29,6 +34,102 @@ services:
     networks:
       roomba:
         ipv4_address: 172.28.0.10
+
+  # The rest of the fleet: one mock per model, each with its own BLID, address and control port (9002 and up).
+  mock-j7:
+    profiles: [fleet]
+    build:
+      context: .
+      dockerfile: docker/mock-roomba.Dockerfile
+    environment:
+      MOCK_ROOMBA_BLID: MOCKBLID0002
+      MOCK_ROOMBA_PASSWORD: mock-password
+      MOCK_ROOMBA_IP: 172.28.0.12
+      MOCK_ROOMBA_MODEL: "j7"
+      MOCK_ROOMBA_NAME: "Roomba j7"
+      MOCK_ROOMBA_TICK_MS: "2000"
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9002:8080"
+    networks:
+      roomba:
+        ipv4_address: 172.28.0.12
+
+  mock-s9:
+    profiles: [fleet]
+    build:
+      context: .
+      dockerfile: docker/mock-roomba.Dockerfile
+    environment:
+      MOCK_ROOMBA_BLID: MOCKBLID0003
+      MOCK_ROOMBA_PASSWORD: mock-password
+      MOCK_ROOMBA_IP: 172.28.0.13
+      MOCK_ROOMBA_MODEL: "s9"
+      MOCK_ROOMBA_NAME: "Roomba s9"
+      MOCK_ROOMBA_TICK_MS: "2000"
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9003:8080"
+    networks:
+      roomba:
+        ipv4_address: 172.28.0.13
+
+  mock-980:
+    profiles: [fleet]
+    build:
+      context: .
+      dockerfile: docker/mock-roomba.Dockerfile
+    environment:
+      MOCK_ROOMBA_BLID: MOCKBLID0004
+      MOCK_ROOMBA_PASSWORD: mock-password
+      MOCK_ROOMBA_IP: 172.28.0.14
+      MOCK_ROOMBA_MODEL: "980"
+      MOCK_ROOMBA_NAME: "Roomba 980"
+      MOCK_ROOMBA_TICK_MS: "2000"
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9004:8080"
+    networks:
+      roomba:
+        ipv4_address: 172.28.0.14
+
+  mock-690:
+    profiles: [fleet]
+    build:
+      context: .
+      dockerfile: docker/mock-roomba.Dockerfile
+    environment:
+      MOCK_ROOMBA_BLID: MOCKBLID0005
+      MOCK_ROOMBA_PASSWORD: mock-password
+      MOCK_ROOMBA_IP: 172.28.0.15
+      MOCK_ROOMBA_MODEL: "690"
+      MOCK_ROOMBA_NAME: "Roomba 690"
+      MOCK_ROOMBA_TICK_MS: "2000"
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9005:8080"
+    networks:
+      roomba:
+        ipv4_address: 172.28.0.15
+
+  mock-m6:
+    profiles: [fleet]
+    build:
+      context: .
+      dockerfile: docker/mock-roomba.Dockerfile
+    environment:
+      MOCK_ROOMBA_BLID: MOCKBLID0006
+      MOCK_ROOMBA_PASSWORD: mock-password
+      MOCK_ROOMBA_IP: 172.28.0.16
+      MOCK_ROOMBA_MODEL: "m6"
+      MOCK_ROOMBA_NAME: "Roomba m6"
+      MOCK_ROOMBA_TICK_MS: "2000"
+      MOCK_ROOMBA_CONTROL_PORT: "8080"
+    ports:
+      - "127.0.0.1:9006:8080"
+    networks:
+      roomba:
+        ipv4_address: 172.28.0.16
 
   homebridge:
     image: homebridge/homebridge:latest

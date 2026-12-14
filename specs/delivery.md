@@ -16,7 +16,10 @@ warnings; one style with 4 spaces, single quotes and semicolons; naming rules fo
 five on Node 20, 22, 24 and 26 for pushes to `develop` and `master`, for pull requests, and on
 demand. The supported Node range is in `engines` of `package.json` (^20.19, ^22.13, ^24, ^26) and
 must match the CI matrix. A second job (`e2e.yml`) starts Homebridge 2 and the mock in Docker and
-runs `npm run test:e2e`, which switches the robot on and off through Homebridge ([[mock-roomba]]).
+runs `npm run test:e2e` (one robot: start and stop, quick toggling, errors, battery, broken messages,
+cleaning power, a dropped and a vanished robot) and `npm run test:e2e:fleet` (six robots, one per
+model: sliders and bin sensors per model, rooms, a map change, one robot away while the others work).
+Both drive Homebridge through its UI API and break the mock through its control API ([[mock-roomba]]).
 Pull requests may be merged once CI is green.
 
 The spec graph check also enforces the spec rules: valid `status`, a `parent` on every spec but the

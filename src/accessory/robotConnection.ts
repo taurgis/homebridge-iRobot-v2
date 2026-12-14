@@ -10,8 +10,16 @@ export const RECONNECT_STORM_WINDOW_MS = 30_000;
 /** More reconnect attempts than this within the window count as a storm. */
 export const RECONNECT_STORM_MAX_ATTEMPTS = 5;
 
-/** After a storm the plugin stops and tries again after this long. */
-export const RECONNECT_BACKOFF_MS = 5 * 60_000;
+/**
+ * After a storm the plugin stops and tries again after the first of these waits. Each storm in a row moves one step
+ * further, and the last step repeats. A short outage (a router restart, a robot that reboots) then costs half a minute,
+ * and a robot that stays away does not get hammered. A connection that works again starts over at the first step.
+ */
+export const RECONNECT_BACKOFF_STEPS_MS = [30_000, 60_000, 2 * 60_000, 5 * 60_000];
+
+function formatWait(ms: number): string {
+    return ms >= 60_000 ? `${ms / 60_000} minute${ms === 60_000 ? '' : 's'}` : `${ms / 1000} seconds`;
+}
 
 /**
  * The MQTT connection to one robot.
@@ -27,6 +35,8 @@ export class RobotConnection {
     private cipherIndex: number;
     private reconnectTimes: number[] = [];
     private retryTimer: NodeJS.Timeout | undefined;
+    /** How many storms in a row ended in a pause. Reset when a connection is made. */
+    private stormCount = 0;
 
     /**
      * @param robot - The robot to connect to
@@ -92,6 +102,7 @@ export class RobotConnection {
     private listenTo(client: dorita980.Local): void {
         client.on('connect', () => {
             this.connected = true;
+            this.stormCount = 0;
             this.log.info('connected');
         }).on('offline', () => {
             this.connected = false;
@@ -135,18 +146,22 @@ export class RobotConnection {
             return;
         }
 
+        const waitMs = RECONNECT_BACKOFF_STEPS_MS[Math.min(this.stormCount, RECONNECT_BACKOFF_STEPS_MS.length - 1)];
+
+        this.stormCount += 1;
         this.log.error(
             `has been reconnecting too many times in the last ${RECONNECT_STORM_WINDOW_MS / 1000} seconds, stopping.\n` +
-            'This is probably because a Roomba allows only one connection at a time. Close any other app or service that is connected to it.\n' +
+            'The Roomba may be switched off or out of Wi-Fi range, or something else is connected to it.\n' +
+            'A Roomba allows only one connection at a time, so close any other app or service that uses it.\n' +
             'If this error persists, restart Homebridge or the Roomba. It is also possible that the IP address of the Roomba has changed.',
         );
         this.closeClient();
-        this.log.error(`has been stopped, trying again in ${RECONNECT_BACKOFF_MS / 60_000} minutes...`);
+        this.log.error(`has been stopped, trying again in ${formatWait(waitMs)}...`);
 
         this.retryTimer = setTimeout(() => {
             this.retryTimer = undefined;
             this.connect();
-        }, RECONNECT_BACKOFF_MS);
+        }, waitMs);
     }
 
     /**

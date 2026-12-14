@@ -93,7 +93,11 @@ cache, and fail with *service communication failure* while the robot is disconne
   `pause:dock`. A failing first command is logged as an error; a failing second command is logged,
   never thrown.
 - **Identify.** Listens to the accessory's `identify` event (not the old `Identify` characteristic callback, which would never be answered) and sends `find` (the robot beeps; some models stay silent while docked). A failure is logged as a warning.
-- Every command is dropped silently when the robot is disconnected.
+- **A command while the robot is disconnected is refused**, not dropped: the write throws HomeKit's
+  *service communication failure*, so the Home app shows "No Response" and the tile does not stay on
+  for a robot that never got the command. This covers on/off and the cleaning power slider.
+- **A new command cancels the pending second off command.** Turning the robot on again within the 5
+  seconds would otherwise send it back to the dock. Found by the Docker stress test.
 
 ## Connection
 
@@ -109,15 +113,18 @@ cache, and fail with *service communication failure* while the robot is disconne
   process-wide `ROBOT_CIPHERS` environment variable that beats the option, so the plugin must never
   set it (it once did, which forced the `j` cipher on every robot of the user).
 - **Reconnect storms.** More than five reconnect attempts within 30 seconds stops the connection,
-  logs a hint (another app may be using the robot's single slot), and retries after 5 minutes. The
-  numbers are named constants in `robotConnection.ts`.
+  logs a hint (the robot may be off or out of range, or another app may be using its single slot), and
+  retries later. The wait grows with every storm in a row: 30 seconds, 1 minute, 2 minutes, then 5 minutes
+  for every further one. A connection that works again starts over at 30 seconds, so a router restart
+  costs half a minute and not five minutes. The numbers are named constants in `robotConnection.ts`.
 - **Clean-up.** Before a client is replaced (a cipher change, the retry after a storm) its
   listeners are removed and `end()` is called, so an old client cannot keep reconnecting or report
   states. `end()` is also called on shutdown when the robot never connected, because mqtt.js keeps
   trying until it is ended. The retry timer is cancelled on shutdown. A no-op `error` listener
   stays on a closed client, because an unhandled `error` event would crash Homebridge.
 - **Reads.** Every HomeKit read goes through one helper (`readWhenConnected`): it returns the value
-  from the cache or throws *service communication failure* while disconnected. Reads are not logged,
+  from the cache or throws *service communication failure* while disconnected (`requireConnection`,
+  also used by writes). Reads are not logged,
   because HomeKit reads very often.
 
 ## Logging

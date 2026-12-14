@@ -36,7 +36,10 @@
     "docker:pack": "npm run build && npm pack --pack-destination docker && mv docker/homebridge-irobot-v2-*.tgz docker/homebridge-irobot-v2.tgz",
     "docker:up": "npm run docker:pack && docker compose up -d --build",
     "docker:down": "docker compose down -v",
-    "test:e2e": "node scripts/e2e-docker.mjs"
+    "test:e2e": "node scripts/e2e-docker.mjs",
+    "docker:up:fleet": "npm run docker:pack && docker compose --profile fleet up -d --build",
+    "test:e2e:fleet": "node scripts/e2e-fleet.mjs",
+    "screenshots": "node scripts/screenshots-docker.mjs"
   },
   "keywords": [
     "homebridge-plugin",

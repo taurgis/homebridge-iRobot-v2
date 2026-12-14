@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, refreshMapVersions, roomSwitchSubtype } from '../src/rooms';
+import { roomKey, setRoomActive, isRoomSwitchSubtype, keepKnownRooms, mergeMapUpdate, refreshMapVersions, roomSwitchName, roomSwitchSubtype } from '../src/rooms';
 
 describe('room selection', () => {
     it('adds a room once', () => {
@@ -105,5 +105,27 @@ describe('refreshing map versions (issue #39)', () => {
     it('ignores robots without maps', () => {
         expect(refreshMapVersions(undefined, [{ A: 'v2' }])).toEqual([]);
         expect(refreshMapVersions([], undefined)).toEqual([]);
+    });
+});
+
+describe('room switch names', () => {
+    it('starts with the robot name and calls a room a room and a zone a zone', () => {
+        expect(roomSwitchName('Roomba i7', 0, 1, { region_id: '3', type: 'rid' })).toBe('Roomba i7 Room 3');
+        expect(roomSwitchName('Roomba i7', 0, 1, { region_id: '1', type: 'zid' })).toBe('Roomba i7 Zone 1');
+    });
+
+    it('adds the map number (from 1) only when there is more than one map', () => {
+        expect(roomSwitchName('Roomba i7', 1, 2, { region_id: '3', type: 'rid' })).toBe('Roomba i7 Map 2 Room 3');
+    });
+});
+
+describe('a mission with entries that are not rooms', () => {
+    const mission = (regions: unknown) => ({ pmap_id: 'A', user_pmapv_id: 'v1', regions }) as never;
+
+    it('leaves out entries without a region_id or type, and survives a list that is not a list', () => {
+        const maps = mergeMapUpdate(undefined, mission([null, {}, { region_id: '2' }, { region_id: '1', type: 'rid' }, 'x']));
+
+        expect(maps[0].regions).toEqual([{ region_id: '1', type: 'rid' }]);
+        expect(mergeMapUpdate(undefined, mission('bad'))[0].regions).toEqual([]);
     });
 });

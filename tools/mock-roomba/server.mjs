@@ -3,6 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createSocket } from 'node:dgram';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,31 +26,36 @@ function selfSignedCert() {
  * Start a mock robot.
  * @param {object} options
  * @param {string} [options.blid] username the robot accepts
+ * @param {string} [options.name] robot name shown in the state and in discovery
  * @param {string} [options.password] password the robot accepts
  * @param {number} [options.port] MQTT/TLS port (0 picks a free one)
  * @param {number} [options.discoveryPort] UDP discovery port, or null to disable
  * @param {number} [options.tickMs] real milliseconds per simulated minute (0 disables the clock)
  * @param {string} [options.model] robot model profile, see models.mjs (default i7)
  * @param {number} [options.missionMinutes] robot minutes until a mission finishes by itself (0 = never)
+ * @param {number} [options.controlPort] HTTP port of the control API (0 picks a free one), or null to disable it
  * @param {MockRobot} [options.robot]
  */
 export async function startMockRoomba({
-    blid = 'MOCKBLID0001', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7', missionMinutes = 0, robot,
+    blid = 'MOCKBLID0001', name = 'Mock Roomba', password = 'mock-password', port = 8883, discoveryPort = 5678, tickMs = 1000, model = 'i7',
+    missionMinutes = 0, controlPort = null, robot,
 } = {}) {
-    robot ??= new MockRobot({ blid, model, missionMinutes });
+    robot ??= new MockRobot({ blid, name, model, missionMinutes });
     const aedes = await Aedes.createBroker();
     const topic = `$aws/things/${blid}/shadow/update`;
     // The real robot allows a single client at a time; so does the mock.
     let current = null;
+    // While set, the robot refuses new connections (power cut, Wi-Fi gone, another app holding the single slot).
+    let offlineUntil = 0;
 
     aedes.authenticate = (client, username, pass, done) => {
-        const ok = username === blid && pass?.toString() === password;
-
-        if (!ok) {
-            const error = new Error('Bad credentials');
-
-            error.returnCode = 4;
-            return done(error, false);
+        if (Date.now() < offlineUntil) {
+            // MQTT return code 3: server unavailable.
+            return done(Object.assign(new Error('Robot is offline'), { returnCode: 3 }), false);
+        }
+        if (username !== blid || pass?.toString() !== password) {
+            // MQTT return code 4: bad user name or password.
+            return done(Object.assign(new Error('Bad credentials'), { returnCode: 4 }), false);
         }
         done(null, true);
     };
@@ -114,11 +120,37 @@ export async function startMockRoomba({
         publishState();
     }, tickMs) : null;
 
+    const controls = {
+        /** Close the current client, like a Wi-Fi hiccup. It may reconnect at once. */
+        drop() {
+            current?.close();
+        },
+        /** Close the current client and refuse new ones for `seconds`. */
+        goOffline(seconds) {
+            offlineUntil = Date.now() + seconds * 1000;
+            current?.close();
+        },
+        /** Publish any text as a state message, for example broken JSON. */
+        publishRaw(payload, rawTopic = topic) {
+            aedes.publish({ topic: rawTopic, payload: Buffer.from(String(payload)), qos: 0, retain: false }, () => {});
+        },
+    };
+
+    let http = null;
+
+    if (controlPort !== null) {
+        http = createHttpServer((request, response) => handleControl(request, response, { robot, controls, publishState }));
+        await new Promise((resolve) => http.listen(controlPort, resolve));
+    }
+
     return {
         robot,
         port: server.address().port,
+        controlPort: http?.address().port,
         publishState,
+        ...controls,
         async close() {
+            http?.close();
             clearInterval(clock);
             udp?.close();
             server.close();
@@ -127,13 +159,65 @@ export async function startMockRoomba({
     };
 }
 
+/** Route table of the control API. Each handler gets the parsed JSON body and returns the JSON answer. */
+function controlRoutes({ robot, controls }) {
+    return {
+        'GET /status': () => ({ model: robot.model, state: robot.state }),
+        'POST /error': ({ code = 1, phase = 'stuck' }) => robot.setError(Number(code), { phase }),
+        'POST /stuck': ({ code = 1 }) => robot.getStuck(Number(code)),
+        'POST /clear-error': () => robot.clearError(),
+        'POST /bin': ({ full = true }) => robot.setBinFull(!!full),
+        'POST /battery': ({ pct }) => { robot.state.batPct = Math.max(0, Math.min(100, Number(pct))); },
+        'POST /tank': ({ pct }) => { robot.state.tankLvl = Math.max(0, Math.min(100, Number(pct))); },
+        'POST /command': (body) => ({ understood: robot.command(body) }),
+        'POST /tick': ({ minutes = 1 }) => robot.tick(Number(minutes)),
+        'POST /mission-minutes': ({ minutes = 0 }) => { robot.missionMinutes = Number(minutes); },
+        'POST /bump-map': () => robot.bumpMap(),
+        'POST /drop': () => controls.drop(),
+        'POST /offline': ({ seconds = 10 }) => controls.goOffline(Number(seconds)),
+        'POST /raw': ({ payload = '', topic }) => controls.publishRaw(payload, topic),
+        'POST /raw-state': ({ state = {} }) => controls.publishRaw(JSON.stringify({ state: { reported: state } })),
+    };
+}
+
+/** The control API: plain JSON over HTTP, so a test script or `curl` can poke the robot while Homebridge talks to it. */
+function handleControl(request, response, parts) {
+    const chunks = [];
+
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+        const route = controlRoutes(parts)[`${request.method} ${request.url.split('?')[0]}`];
+        const send = (status, body) => {
+            response.writeHead(status, { 'content-type': 'application/json' });
+            response.end(JSON.stringify(body ?? { ok: true }));
+        };
+
+        if (!route) {
+            return send(404, { error: 'unknown route', routes: Object.keys(controlRoutes(parts)) });
+        }
+        try {
+            const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString()) : {};
+            const result = route(body);
+
+            if (request.method === 'POST') {
+                parts.publishState();
+            }
+            send(200, result);
+        } catch (error) {
+            send(400, { error: String(error) });
+        }
+    });
+}
+
 if (process.argv[1] === new URL(import.meta.url).pathname) {
     const mock = await startMockRoomba({
         blid: process.env.MOCK_ROOMBA_BLID ?? 'MOCKBLID0001',
+        name: process.env.MOCK_ROOMBA_NAME ?? 'Mock Roomba',
         password: process.env.MOCK_ROOMBA_PASSWORD ?? 'mock-password',
         tickMs: Number(process.env.MOCK_ROOMBA_TICK_MS ?? 1000),
         model: process.env.MOCK_ROOMBA_MODEL ?? 'i7',
         missionMinutes: Number(process.env.MOCK_ROOMBA_MISSION_MINUTES ?? 0),
+        controlPort: process.env.MOCK_ROOMBA_CONTROL_PORT === undefined ? null : Number(process.env.MOCK_ROOMBA_CONTROL_PORT),
     });
 
     console.log(`Mock Roomba ${mock.robot.blid} (${mock.robot.model}, ${mock.robot.sku}) listening on mqtts://0.0.0.0:${mock.port}`);

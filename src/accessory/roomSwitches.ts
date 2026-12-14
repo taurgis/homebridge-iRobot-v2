@@ -1,6 +1,6 @@
 import type { PlatformAccessory } from 'homebridge';
 import type { RoombaPlatform } from '../platform';
-import { isRoomSwitchSubtype, keepKnownRooms, roomKey, roomSwitchSubtype, setRoomActive } from '../rooms';
+import { isRoomSwitchSubtype, keepKnownRooms, roomKey, roomSwitchName, roomSwitchSubtype, setRoomActive } from '../rooms';
 import type { RoombaContext } from '../types/roombaContext';
 import type { RobotLog } from './robotLog';
 import { findOrAddService } from './serviceHelpers';
@@ -41,6 +41,11 @@ export class RoomSwitches {
 
         maps.forEach((map, index) => {
             for (const region of map.regions) {
+                // Maps saved by an older version can hold entries that are not rooms.
+                if (region?.region_id === undefined || region.type === undefined) {
+                    continue;
+                }
+
                 const subtype = roomSwitchSubtype(index, region.region_id, region.type);
                 const key = roomKey(region.region_id, region.type);
 
@@ -48,7 +53,7 @@ export class RoomSwitches {
 
                 // `onSet` and `onGet` replace the handler of an earlier call. Do not call `removeAllListeners()`: HAP-NodeJS
                 // keeps its own listener on the characteristic that sends changes to HomeKit.
-                findOrAddService(this.platform, this.accessory, this.platform.Service.Switch, `Map ${index} Room ${region.region_id} ${region.type}`, subtype)
+                findOrAddService(this.platform, this.accessory, this.platform.Service.Switch, roomSwitchName(this.accessory.displayName, index, maps.length, region), subtype)
                     .getCharacteristic(this.platform.Characteristic.On)
                     .onSet((activate) => {
                         if (activate) {

@@ -12,7 +12,7 @@ on:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,9 +24,13 @@ jobs:
         run: npm run docker:up
       - name: Drive the robot through Homebridge
         run: npm run test:e2e
+      - name: Start five more robots (one of every model)
+        run: docker compose --profile fleet up -d --build
+      - name: Drive all six robots through Homebridge
+        run: npm run test:e2e:fleet
       - name: Show container logs on failure
         if: failure()
-        run: docker compose logs --no-color
+        run: docker compose --profile fleet logs --no-color
       - name: Stop the stack
         if: always()
         run: npm run docker:down
