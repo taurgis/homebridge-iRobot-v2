@@ -250,7 +250,7 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <ul>
 <li>Checks: <code>node scripts/spec-graph-check.mjs</code>, <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>. See <code>CONTRIBUTING.md</code>.</li>
 <li>Test without a robot: <code>npm run mock</code> starts a simulated Roomba. <code>MOCK_ROOMBA_MODEL</code> picks <code>i7</code>, <code>j7</code>, <code>s9</code>, <code>980</code>, <code>690</code> or <code>m6</code>. See <code>tools/mock-roomba/README.md</code>.</li>
-<li>The pieces: <code>src/getRoombas.ts</code> finds robots and decides what they can do, <code>src/platformAccessory.ts</code> turns robot state into HomeKit services, <code>src/errors.ts</code> holds the error table.</li>
+<li>The pieces: <code>src/getRoombas.ts</code> finds robots and decides what they can do, <code>src/accessory/</code> turns robot state into HomeKit services (start with <code>roombaAccessory.ts</code>), <code>src/errors.ts</code> holds the error table.</li>
 </ul>
 <h2 id="todo" class="tsd-anchor-link">TODO:<a href="#todo" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>

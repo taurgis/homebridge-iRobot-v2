@@ -1,4 +1,4 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>iRobotPlatform | homebridge-irobot-v2</title><meta name="description" content="Documentation for homebridge-irobot-v2"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>RoombaPlatform | homebridge-irobot-v2</title><meta name="description" content="Documentation for homebridge-irobot-v2"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
 <div class="tsd-toolbar-contents container"><a href="../index.html" class="title">homebridge-irobot-v2</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
@@ -9,18 +9,19 @@
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="../modules/platform.html">platform</a></li>
-<li><a href="" aria-current="page">iRobotPlatform</a></li></ul>
-<h1>Class iRobotPlatform</h1></div>
+<li><a href="" aria-current="page">RoombaPlatform</a></li></ul>
+<h1>Class RoombaPlatform</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>HomebridgePlatform</p>
-<p>This class is the main constructor for the iRobot Homebridge plugin.</p>
+<div class="tsd-comment tsd-typography"><p>The Homebridge platform of this plugin.</p>
+<p>Homebridge creates one instance. It restores the accessories it saved in its cache, finds the robots (see
+<code>getRoombas</code>) and creates one <code>RoombaAccessory</code> per robot.</p>
 </div></section>
 <section class="tsd-panel">
 <h4>Implements</h4>
 <ul class="tsd-hierarchy">
 <li><span class="tsd-signature-type">DynamicPlatformPlugin</span></li></ul></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L15">src/platform.ts:15</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L15">src/platform.ts:15</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -51,7 +52,7 @@
 <h3 class="tsd-anchor-link" id="constructor"><span>constructor</span><a href="#constructor" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="constructorirobotplatform"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">iRobotPlatform</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">log</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Logger</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">rawConfig</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">PlatformConfig</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">api</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">API</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">iRobotPlatform</a><a href="#constructorirobotplatform" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="constructorroombaplatform"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">RoombaPlatform</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">log</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Logger</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">rawConfig</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">PlatformConfig</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">api</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">API</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">RoombaPlatform</a><a href="#constructorroombaplatform" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -59,46 +60,46 @@
 <li><span><span class="tsd-kind-parameter">log</span>: <span class="tsd-signature-type">Logger</span></span></li>
 <li><span><span class="tsd-kind-parameter">rawConfig</span>: <span class="tsd-signature-type">PlatformConfig</span></span></li>
 <li><span><span class="tsd-kind-parameter">api</span>: <span class="tsd-signature-type">API</span></span></li></ul></div>
-<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">iRobotPlatform</a></h4><aside class="tsd-sources">
+<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">RoombaPlatform</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L25">src/platform.ts:25</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L25">src/platform.ts:25</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="accessories"><code class="tsd-tag">Readonly</code><span>accessories</span><a href="#accessories" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">accessories</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">PlatformAccessory</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">RoombaContext</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol"> = []</span></div>
-<div class="tsd-comment tsd-typography"><p>Accessories that Homebridge restored from its cache, waiting to be matched with a discovered robot.</p>
+<div class="tsd-signature"><span class="tsd-kind-property">accessories</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Map</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">PlatformAccessory</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">RoombaContext</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol"> = ...</span></div>
+<div class="tsd-comment tsd-typography"><p>Accessories that Homebridge restored from its cache, by UUID, waiting to be matched with a discovered robot.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L23">src/platform.ts:23</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L23">src/platform.ts:23</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="api"><code class="tsd-tag">Readonly</code><span>api</span><a href="#api" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">api</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">API</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L28">src/platform.ts:28</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L28">src/platform.ts:28</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="characteristic"><code class="tsd-tag">Readonly</code><span>Characteristic</span><a href="#characteristic" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">Characteristic</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">typeof</span> <span class="tsd-signature-type">Characteristic</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L17">src/platform.ts:17</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L17">src/platform.ts:17</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="config"><code class="tsd-tag">Readonly</code><span>config</span><a href="#config" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">config</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/config.ResolvedConfig.html" class="tsd-signature-type tsd-kind-interface">ResolvedConfig</a></div>
 <div class="tsd-comment tsd-typography"><p>The settings with every default applied (see <code>config.ts</code>).</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L20">src/platform.ts:20</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L20">src/platform.ts:20</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="log"><code class="tsd-tag">Readonly</code><span>log</span><a href="#log" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">log</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Logger</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L26">src/platform.ts:26</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L26">src/platform.ts:26</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="service"><code class="tsd-tag">Readonly</code><span>Service</span><a href="#service" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">Service</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">typeof</span> <span class="tsd-signature-type">Service</span></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L16">src/platform.ts:16</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L16">src/platform.ts:16</a></li></ul></aside></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -108,8 +109,7 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="configureaccessory-1"><span class="tsd-kind-call-signature">configureAccessory</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">accessory</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">PlatformAccessory</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">RoombaContext</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#configureaccessory-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>This function is invoked when homebridge restores cached accessories from disk at startup.
-It should be used to setup event handlers for characteristics and update respective values.</p>
+<div class="tsd-comment tsd-typography"><p>Homebridge calls this once for every accessory it restores from its cache at startup.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -118,18 +118,18 @@ It should be used to setup event handlers for characteristics and update respect
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <p>Implementation of DynamicPlatformPlugin.configureAccessory</p>
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L47">src/platform.ts:47</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L44">src/platform.ts:44</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="discoverdevices"><span>discover<wbr/>Devices</span><a href="#discoverdevices" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="discoverdevices-1"><span class="tsd-kind-call-signature">discoverDevices</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#discoverdevices-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Register discovered devices as accessories.</p>
+<div class="tsd-comment tsd-typography"><p>Find the robots and create or restore the accessory of each one.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/1d1f55d470534473c579ec6b4754ebb987a8a7a7/src/platform.ts#L57">src/platform.ts:57</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/taurgis/homebridge-iRobot-v2/blob/fa79cd5131dd748ce882db9f0054312f956ea3f4/src/platform.ts#L51">src/platform.ts:51</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
