@@ -9,15 +9,14 @@
 <div class="tsd-page-title">
 <h1>homebridge-irobot-v2</h1></div>
 <div class="tsd-panel tsd-typography"><p align="center">
- <a href="https://github.com/taurgis/homebridge-iRobo-v2"><img alt="Homebridge iRobot" src="https://user-images.githubusercontent.com/75853497/143301930-e2f3bc9a-9f0d-4e03-95f8-c69769712ca5.png" width="600px"></a>
+ <a href="https://github.com/taurgis/homebridge-iRobot-v2"><img alt="Homebridge iRobot" src="https://user-images.githubusercontent.com/75853497/143301930-e2f3bc9a-9f0d-4e03-95f8-c69769712ca5.png" width="600px"></a>
 </p>
 <span align="center">
 <h1 id="homebridge-irobot-v2" class="tsd-anchor-link">homebridge-iRobot-v2<a href="#homebridge-irobot-v2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
 <p>A Homebridge plugin to integrate iRobot Roombas into HomeKit.</p>
-<p>This plugin is based on <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a>, but since this plugin has not gotten
-any updates for a long time, I decided to create a new plugin based on the old one. This plugin is not compatible with the old one, so you have
-to remove the old plugin and install this one. The general idea for this new plugin is to make fix reported bugs and keep it up to date where necessary.</p>
-<p>Once the latest iOS 18 update is released, I will update the plugin to support the new features (if possible).</p>
+<p>This plugin is based on <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a>, but that plugin has not had an update for a long time, so this is a new plugin built on top of it. It is not compatible with the old one: remove the old plugin first, then install this one. The goal is to fix reported bugs and keep the plugin up to date.</p>
+<p>It needs <strong>Homebridge 2.0 or newer</strong> and <strong>Node.js 20.19, 22.13, 24 or 26</strong> (or newer within those lines). On Homebridge 1.x, stay on the previous plugin version.</p>
+<p><a href="https://buymeacoffee.com/taurgis"><img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&amp;logoColor=black" alt="Buy Me a Coffee"></a></p>
 <p><a href="https://npmcharts.com/compare/homebridge-irobot-v2?log=true&amp;interval=1&amp;minimal=true"><img src="https://img.shields.io/npm/dt/homebridge-irobot-v2" alt="downloads"></a></p>
 <p><a href="https://www.npmjs.com/package/homebridge-irobot-v2"><img src="https://img.shields.io/npm/v/homebridge-irobot-v2/latest?label=latest" alt="npm"></a>
 <a href="../../wiki/Beta-Version"><img src="https://img.shields.io/npm/v/homebridge-irobot-v2/beta?label=beta" alt="npm"></a><br>
@@ -32,6 +31,7 @@ to remove the old plugin and install this one. The general idea for this new plu
 <li>downloads a device list if your iRobot credentials are supplied</li>
 <li>controls your devices locally</li>
 <li>listens for real-time device updates when controlled externally</li>
+<li>finds your robots inside the Homebridge process, so it works on Linux, macOS and Windows alike</li>
 </ul>
 </li>
 </ul>
@@ -191,9 +191,9 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li>[x] Custom UI For Viewing Devices</li>
 <li>[x] On/Off Control</li>
 <li>[x] Room-By-Room Control On Models That Support It (Only Tested When Using One Map)</li>
-<li>[x] Auto-Dicovery Of All Devices On Your Acount</li>
-<li>[x] Battery Percent/Charging ifo</li>
-<li>[x] Binfull Detection In The Form Of Filter/Contact/Motion Sensor</li>
+<li>[x] Auto-Discovery Of All Devices On Your Account</li>
+<li>[x] Battery Percent/Charging Info</li>
+<li>[x] Bin Full Detection In The Form Of Filter/Contact/Motion Sensor</li>
 <li>[x] Stuck Sensor</li>
 <li>[x] Robot errors in the Homebridge log, with the text the iRobot app shows</li>
 <li>[x] Show the Roomba as a fan or as a switch</li>
@@ -247,10 +247,14 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <p>When the robot reports an error, the log shows the code and the app text once, for example <code>reports error 2: Main brushes stuck</code>, and says when it clears.</p>
 <p>Error 32 (&quot;Smart map problem&quot;, issue #39) usually means the plugin sent an old map version for room-by-room cleaning. The robot changes the version whenever the map is edited or a whole-home clean runs. The plugin now reads the current version from the robot's <code>pmaps</code> field on every update, so the next start works. If error 32 keeps coming back, enable debug logging and open an issue with the <code>pmaps</code> and <code>lastCommand</code> lines.</p>
 <h2 id="for-contributors-and-agents" class="tsd-anchor-link">For contributors and agents<a href="#for-contributors-and-agents" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>You can develop the plugin without owning a robot. The repository has a <em>mock Roomba</em> (a program that pretends to be a robot) and a Docker setup that runs Homebridge 2 against it.</p>
 <ul>
-<li>Checks: <code>node scripts/spec-graph-check.mjs</code>, <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>. See <code>CONTRIBUTING.md</code>.</li>
-<li>Test without a robot: <code>npm run mock</code> starts a simulated Roomba. <code>MOCK_ROOMBA_MODEL</code> picks <code>i7</code>, <code>j7</code>, <code>s9</code>, <code>980</code>, <code>690</code> or <code>m6</code>. See <code>tools/mock-roomba/README.md</code>.</li>
+<li>Start with <a href="media/CONTRIBUTING.md"><code>CONTRIBUTING.md</code></a>. It explains the setup step by step. AI coding agents should read <a href="media/AGENTS.md"><code>AGENTS.md</code></a> first.</li>
+<li>Checks (CI runs all of them on Node 20, 22, 24 and 26): <code>node scripts/spec-graph-check.mjs</code>, <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>.</li>
+<li>Test without a robot: <code>npm run mock</code> starts a simulated Roomba. <code>MOCK_ROOMBA_MODEL</code> picks <code>i7</code>, <code>j7</code>, <code>s9</code>, <code>980</code>, <code>690</code> or <code>m6</code>. See <a href="media/README.md"><code>tools/mock-roomba/README.md</code></a>.</li>
+<li>Test the whole stack: <code>npm run docker:up</code>, then <code>npm run test:e2e</code> (a real Homebridge container and a mock robot: start and stop, errors, dropped connection, broken messages), then <code>npm run docker:down</code>. <code>npm run docker:up:fleet</code> and <code>npm run test:e2e:fleet</code> do the same with six robots, one per model. Needs Docker.</li>
 <li>The pieces: <code>src/discovery/</code> finds robots (cloud login, network lookup) and decides what they can do, <code>src/accessory/</code> turns robot state into HomeKit services (start with <code>roombaAccessory.ts</code>), <code>src/errors.ts</code> holds the error table.</li>
+<li>Specs: the folder <a href="media/specs"><code>specs/</code></a> holds short Markdown files that explain what each part of the plugin is meant to do and why (the ThinkRail method). Read <a href="media/goal-and-requirements.md"><code>goal-and-requirements.md</code></a> and <a href="media/architecture.md"><code>architecture.md</code></a> first.</li>
 </ul>
 <h2 id="todo" class="tsd-anchor-link">TODO:<a href="#todo" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <ul>
@@ -258,7 +262,7 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 </ul>
 <h3 id="prerequisites" class="tsd-anchor-link">Prerequisites<a href="#prerequisites" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
-<li>To use this plugin, you will need to already have <a href="https://homebridge.io">Homebridge</a> (version 2.0 or newer) on Node.js 20.19 or newer installed. Refer to the link for more information and installation instructions.</li>
+<li>To use this plugin, you will need to already have <a href="https://homebridge.io">Homebridge</a> (version 2.0 or newer) installed on Node.js 20.19+, 22.13+, 24 or 26. Refer to the link for more information and installation instructions.</li>
 </ul>
 <h3 id="setup" class="tsd-anchor-link">Setup<a href="#setup" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
@@ -281,6 +285,9 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li>To <a href="https://github.com/bloomkd46/homebridge-iRobot">homebridge-IRobot</a> which this plugin is based off of</li>
 <li>To <a href="https://github.com/koalazak/dorita980">Dorita980</a> Who cracked the iRobot API</li>
 </ul>
+<h3 id="support" class="tsd-anchor-link">Support<a href="#support" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>If this plugin is useful to you, you can support its development.</p>
+<p><a href="https://buymeacoffee.com/taurgis"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee"></a></p>
 <h3 id="disclaimer" class="tsd-anchor-link">Disclaimer<a href="#disclaimer" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul>
 <li>I am in no way affiliated with iRobot and this plugin is a personal project that I maintain in my free time.</li>
@@ -322,6 +329,7 @@ Let Me Know If It Worked By Filling Out <a href="https://github.com/taurgis/home
 <li><a href="#setup"><span>Setup</span></a></li>
 <li><a href="#helpabout"><span>Help/<wbr/>About</span></a></li>
 <li><a href="#credits"><span>Credits</span></a></li>
+<li><a href="#support"><span>Support</span></a></li>
 <li><a href="#disclaimer"><span>Disclaimer</span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="modules.html">homebridge-irobot-v2</a>
