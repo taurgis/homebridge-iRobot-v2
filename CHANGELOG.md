@@ -1,4 +1,5 @@
 ### Unreleased (2)
+- Docs: marked the 960, 985, j7 Combo and j9+ as working in the README and removed the outdated `Supported Devices.md`.
 - Added a cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1-3) on a Braava. New option `fanSpeed` (default `true`) hides it. The new logic lives in `src/cleaningPower.ts`.
 
 ### Unreleased
