@@ -63,14 +63,17 @@ jobs:
           npm test
           npm run build
 
-      - name: Publish Beta to npm
-        if: github.event.release.prerelease == true
-        run: npm publish --tag=alpha --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
+      # A version with a prerelease suffix (3.2.5-alpha.4) must never take the "latest" dist-tag, otherwise
+      # Homebridge offers it as an upgrade to stable users (issue #53). Decide on the version, not on the
+      # "prerelease" checkbox of the GitHub release.
       - name: Publish to npm
-        if: github.event.release.prerelease == false
-        run: npm publish --provenance --access public
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$VERSION" in
+            *-*) TAG=alpha ;;
+            *) TAG=latest ;;
+          esac
+          echo "Publishing $VERSION with dist-tag $TAG"
+          npm publish --tag="$TAG" --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
