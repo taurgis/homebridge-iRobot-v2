@@ -142,7 +142,8 @@ scenario('A burst of 300 state messages does not break anything', async () => {
     await fresh();
     await Promise.all(Array.from({ length: 300 }, (_, i) => mock(1, '/battery', { pct: 30 + (i % 50) })));
     await mock(1, '/battery', { pct: 88 });
-    await waitFor('the last value arrives', async () => (await value(BATTERY, 'BatteryLevel')) === 88);
+    // A docked robot charges, so the level may already be above 88 by the time it is read. The burst itself stayed below 80.
+    await waitFor('the last value arrives', async () => (await value(BATTERY, 'BatteryLevel')) >= 88);
     expectNoCrash(120);
 });
 
