@@ -7,6 +7,12 @@ import { ROBOTS, expectStays, logSince, mock, phase, robotConfig, service, setRo
 const bySku = Object.fromEntries(ROBOTS.map((robot) => [robot.model, robot]));
 const isOn = async (robot) => (await value(robot.name, 'Active')) === 1;
 
+// A run that was stopped half-way can leave robots paused. Start from docked robots.
+for (const robot of ROBOTS) {
+    await mock(robot.n, '/clear-error').catch(() => undefined);
+    await mock(robot.n, '/command', { command: 'dock' }).catch(() => undefined);
+}
+await sleep(2000);
 await setRobots(ROBOTS.map(robotConfig), { manualDiscovery: true, bin: 'filter:contact' });
 
 console.log('\n# Every model shows up with the right services');
@@ -14,7 +20,7 @@ for (const robot of ROBOTS) {
     await waitFor(`${robot.name} shows up and answers`, async () => (await value(robot.name, 'Active')) === 0, 120000);
 }
 const hasSlider = async (robot) => (await service(robot.name)).serviceCharacteristics.some((c) => c.type === 'RotationSpeed');
-const hasBinSensor = async (robot) => (await service(`${robot.name}'s Bin Contact Sensor`)) !== undefined;
+const hasBinSensor = async (robot) => (await service(`${robot.name} Bin Contact`)) !== undefined;
 
 for (const robot of ROBOTS) {
     // 690: no carpet boost, so no cleaning power slider. m6: pad wetness slider. The bin sensors only show on robots without rooms (default setting).
@@ -50,9 +56,9 @@ for (const robot of ROBOTS.filter((r) => r.model !== '980')) {
 }
 await mock(bySku['980'].n, '/clear-error');
 await mock(bySku['980'].n, '/bin', { full: true });
-await waitFor('a full bin shows on the 980', async () => (await value('Roomba 980\'s Bin Contact Sensor', 'ContactSensorState')) === 1);
+await waitFor('a full bin shows on the 980', async () => (await value('Roomba 980 Bin Contact', 'ContactSensorState')) === 1);
 await mock(bySku['690'].n, '/bin', { full: true });
-await waitFor('a full bin shows on the 690', async () => (await value('Roomba 690\'s Bin Contact Sensor', 'ContactSensorState')) === 1);
+await waitFor('a full bin shows on the 690', async () => (await value('Roomba 690 Bin Contact', 'ContactSensorState')) === 1);
 await mock(bySku['980'].n, '/bin', { full: false });
 await mock(bySku['690'].n, '/bin', { full: false });
 await mock(bySku.m6.n, '/tank', { pct: 0 });
@@ -101,6 +107,16 @@ await setValue('Roomba j7', 'Active', 1);
 await waitFor('the room clean works after a map change, because the plugin refreshed the version', async () => (await phase(bySku.j7.n)) === 'run');
 await expectStays('no error 32 after the refresh', async () => (await mock(bySku.j7.n, '/status')).state.cleanMissionStatus.error === 0, 3000);
 await setValue('Roomba j7', 'Active', 0);
+
+console.log('\n# A robot that is removed from the config disappears');
+const m6 = bySku.m6;
+
+await setRobots(ROBOTS.filter((robot) => robot !== m6).map(robotConfig), { manualDiscovery: true, bin: 'filter:contact' });
+await waitFor('the other robots come back', async () => (await service('Roomba j7')) !== undefined, 120000);
+await waitFor('the removed robot is gone from HomeKit', async () => (await service(m6.name)) === undefined, 30000);
+console.log('ok: the cached accessory of the removed robot is gone');
+await setRobots(ROBOTS.map(robotConfig), { manualDiscovery: true, bin: 'filter:contact' });
+await waitFor('the robot returns when it is added again', async () => (await value(m6.name, 'Active')) === 0, 120000);
 
 console.log('\n# Nothing crashed');
 const log = logSince(900);

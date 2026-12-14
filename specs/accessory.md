@@ -40,7 +40,7 @@ Everything except `roombaAccessory.ts` knows nothing about the other files' stat
 | Main: `Fanv2` (default) or `Switch` | `Main-Service` | always | on/off for the robot; `accessoryType` chooses |
 | Battery | `Battery-Service` | always | level, charging state, low-battery warning |
 | Stuck motion sensor | `Stuck-MotionSensor` | unless `hideStuckSensor` | motion detected while the robot is stuck |
-| Bin filter / contact / motion | `Filter-Bin` / `Contact-Bin` / `Motion-Bin` | per `bin` option | bin full |
+| Bin filter / contact / motion | `Filter-Bin` / `Contact-Bin` / `Motion-Bin` | per `bin` option | bin full; the filter also reports `FilterLifeLevel` (100 %, or 0 % when full) |
 | One `Switch` per room | `<map>:<region>:<type>` | robots with room support and a saved map | see [[rooms]] |
 
 - **Identity.** Services are found by subtype, never by display name (decision D4 in

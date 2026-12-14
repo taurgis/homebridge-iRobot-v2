@@ -58,6 +58,10 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
             return;
         }
 
+        if (this.config.manualDiscovery) {
+            this.removeUnconfiguredAccessories();
+        }
+
         const robots = await discoverRobots(this.config, this.log);
 
         for (const robot of robots) {
@@ -71,6 +75,26 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
                 // One broken robot must not keep the others from starting.
                 this.log.error('Could not set up roomba', robot.name, ':', String(err));
             }
+        }
+    }
+
+    /**
+     * Remove the cached accessories of robots that are no longer in the config.
+     *
+     * Only with manual configuration: then the config is the full list of robots. A robot that is configured but offline
+     * keeps its accessory. With a cloud login the list comes from the iRobot servers, and a failed login must never
+     * wipe the HomeKit setup, so those accessories are kept.
+     */
+    private removeUnconfiguredAccessories() {
+        const configured = new Set(this.config.roombas.flatMap(robot => robot.blid ? [this.api.hap.uuid.generate(robot.blid)] : []));
+        const stale = [...this.accessories.values()].filter(accessory => !configured.has(accessory.UUID));
+
+        for (const accessory of stale) {
+            this.log.info('Removing accessory of a robot that is no longer in the config:', accessory.displayName);
+            this.accessories.delete(accessory.UUID);
+        }
+        if (stale.length > 0) {
+            this.api.unregisterPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, stale);
         }
     }
 

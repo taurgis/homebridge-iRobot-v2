@@ -25,6 +25,9 @@ export function createHapValues(Characteristic: typeof HapCharacteristic) {
         filterIndication: (isBinFull: boolean): number =>
             isBinFull ? Characteristic.FilterChangeIndication.CHANGE_FILTER : Characteristic.FilterChangeIndication.FILTER_OK,
 
+        /** 100 % while the bin has room, 0 % when it is full. */
+        filterLifeLevel: (isBinFull: boolean): number => isBinFull ? 0 : 100,
+
         contactState: (isBinFull: boolean): number =>
             isBinFull ? Characteristic.ContactSensorState.CONTACT_NOT_DETECTED : Characteristic.ContactSensorState.CONTACT_DETECTED,
 

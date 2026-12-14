@@ -1,3 +1,10 @@
+### Unreleased (12)
+- **Fixed:** the bin filter tile showed an empty "%" in the Homebridge UI. It now reports a filter life of 100 % (room in the bin) or 0 % (bin full).
+- **Fixed:** with manual configuration, a robot removed from `roombas` stayed in the Homebridge cache and in the Home app as a dead tile. It is now removed at the next start. A robot that is still configured but offline is kept. With a cloud login nothing is removed, because a failed login must never wipe your HomeKit setup.
+- **Changed:** shorter service names so they truncate less: `<robot> Battery`, `<robot> Bin Filter`, `<robot> Bin Contact`, `<robot> Bin Motion` (no "'s", no "Sensor"). Existing services are renamed at the next start.
+- Mock Roomba: the control API no longer returns the raw error text (a CodeQL finding); it logs it instead.
+- Tooling: the spec graph check skips the generated `docs/` folder (Typedoc copies the specs there, which made every id look duplicated).
+
 ### Unreleased (11)
 - **Fixed:** the *Robots* list in the plugin settings was empty since the form layout change (no entries, no *Add robot* button), so robots could not be added or edited in the Homebridge UI. The layout now describes one robot explicitly.
 - **Fixed:** a command to a robot that is not connected is refused (the Home app shows "No Response") instead of being accepted and dropped, which left the tile on although the robot never started. This also covers the cleaning power slider.
