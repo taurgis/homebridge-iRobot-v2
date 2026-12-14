@@ -49,22 +49,23 @@ Once the latest iOS 18 update is released, I will update the plugin to support t
 | m6        | Yes       | [ginoledesma](https://github.com/ginoledesma)     |
 | j5        | Yes       | [bmurphy04](https://github.com/bmurphy04)         |
 | j7        | Yes       | [ginoledesma](https://github.com/ginoledesma)     |
-| j7 Combo  | Yes       | [tomadimitrie](https://github.com/tomadimitrie)   |
+| j7 Combo  | Yes       | [tomadimitrie](https://github.com/tomadimitrie), [monaro327](https://github.com/monaro327) |
 | j8        | Yes       | [gabevf](https://github.com/gabevf)     |
 | i3        | yes       | [taurgis](https://github.com/taurgis)             |
 | 980       | No        | [jeanchrijaz](https://github.com/jeanchrijaz)     |
 | i9        | Yes       | [douginoz](https://github.com/douginoz)           |
 | s9        | Yes       | [cheese-maker](https://github.com/cheese-maker)   |
 | s9+       | Yes       | [bigadron](https://github.com/bigadron).          |
-| 960       | No        | [MathiasBrendel](https://github.com/MathiasBrendal)           |
+| 960       | Yes       | [tylertrueg](https://github.com/tylertrueg)       |
 | 965       | Yes       | [bloomkd46](https://github.com/bloomkd46)         |
 | 981       | Yes       | [AustinHenley](https://github.com/AustinHenley)   |
-| 985       | No        | [ridlerontheroof](https://github.com/ridlerontheroof)   |
+| 985       | Yes       | [ridlerontheroof](https://github.com/ridlerontheroof)   |
 | 989       | Yes       | [Silvian88](https://github.com/Silvian88)   |
 | i8        | Yes       | [bloomkd46](https://github.com/bloomkd46)         |
 | y0        | No        | [Oloman2A](https://github.com/Oloman2A)           |
 | e6        | No        | [kd2acl](https://github.com/kd2acl)               |
 | Combo Max 10x | Yes   | [TFOS-PL](https://github.com/TFOS-PL)               |
+| j9+       | Yes       | [willhains](https://github.com/willhains)         |
 
 
 ## Features:
