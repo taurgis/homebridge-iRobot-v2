@@ -23,6 +23,9 @@ that can stand alone have their own file in `src/accessory/`:
 | `homekitState.ts` | `toHomeKitState`: robot state to plain values (active, fan state, bin, stuck, battery) |
 | `activeStatus.ts` | the `status` and `eveStatus` mini-language |
 | `binSensors.ts` | which bin sensors to show |
+| `cleaningController.ts` | `CleaningController`: the commands behind on and off (start, rooms, off action) |
+| `cleaningPowerSlider.ts` | `CleaningPowerSlider`: the fan speed slider ([[cleaning-power]]) |
+| `hapValues.ts` | plain values to HomeKit numbers (`CurrentFanState.BLOWING_AIR` and so on) |
 | `roomSwitches.ts` | `RoomSwitches`: the room switches ([[rooms]]) |
 | `serviceHelpers.ts` | `findOrAddService`: find a service by subtype or add it |
 | `robotLog.ts` | a logger that puts `[robot name]` in front of every message |
