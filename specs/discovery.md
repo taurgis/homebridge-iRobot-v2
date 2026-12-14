@@ -18,7 +18,7 @@ Turn the user's config into a list of reachable robots, each with everything the
 
 ## Two ways to get robots
 
-- **Cloud login (default).** `getRoombaCredentials.js <email> <password>` logs in to iRobot's
+- **Cloud login (default).** `getRoombaCredentials.js` logs in to iRobot's
   account service (Gigya, then iRobot's own API, trying a second server when the first fails) and
   prints a JSON list of the account's robots with their BLID and password on stdout. This is the
   only cloud contact, and it happens at every Homebridge start. The address in the cloud answer is
@@ -40,7 +40,9 @@ wait for it: accessories appear when discovery ends, and a failure is logged, no
 - **Failure output.** The scripts report problems as text on stderr and print only the robot list
   on stdout. When the login fails, the plugin logs the stderr text (or a note that the script
   printed nothing) and goes on with no robots. An answer that is not a JSON list counts as a failure.
-- **Secrets.** The robot list contains every robot's password, so it is never logged; only the
+- **Secrets.** The iRobot e-mail and password go to the login script as one line of JSON on its
+  stdin, never as command line arguments: every user on the machine can read the arguments of a
+  running process (for example with `ps`). `test/getRoombas.test.ts` checks this. The robot list contains every robot's password, so it is never logged; only the
   number of robots is. The login script never prints a raw HTTP response or request, because those
   contain the iRobot password. Error output stays limited to status codes and the service's own
   error text (`test/getRoombas.test.ts` checks the first rule).

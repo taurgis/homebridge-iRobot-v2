@@ -15,15 +15,23 @@ const ADDRESS_LOOKUP_TIMEOUT_MS = 40_000;
  * time is stopped. This never rejects: a script that cannot start, exits with an error or is stopped just gives
  * whatever text it printed before.
  *
+ * Secrets go in `input`, which is written to the script's stdin. Never put a password in `args`: the arguments of a
+ * running process are visible to every user on the machine.
+ *
  * @param script - File name in `scripts/`
- * @param args - Arguments for the script
+ * @param args - Arguments for the script (no secrets)
  * @param timeout - Milliseconds before the script is stopped
+ * @param input - Text for the script's stdin
  */
-function runScript(script: string, args: string[], timeout: number): Promise<{ stdout: string, stderr: string }> {
+function runScript(script: string, args: string[], timeout: number, input?: string): Promise<{ stdout: string, stderr: string }> {
     return new Promise((resolve) => {
-        execFile(process.execPath, [__dirname + '/scripts/' + script, ...args], { timeout }, (_error, stdout, stderr) => {
+        const child = execFile(process.execPath, [__dirname + '/scripts/' + script, ...args], { timeout }, (_error, stdout, stderr) => {
             resolve({ stdout: stdout?.toString() ?? '', stderr: stderr?.toString() ?? '' });
         });
+
+        // A script that exits early closes its stdin; the write error is not interesting then.
+        child?.stdin?.on('error', () => undefined);
+        child?.stdin?.end(input ?? '');
     });
 }
 
@@ -41,7 +49,7 @@ export async function getRoombas(email: string, password: string, log: Logger, c
     } else {
         log.info('Logging into iRobot...');
 
-        const { stdout, stderr } = await runScript('getRoombaCredentials.js', [email, password], CLOUD_LOGIN_TIMEOUT_MS);
+        const { stdout, stderr } = await runScript('getRoombaCredentials.js', [], CLOUD_LOGIN_TIMEOUT_MS, JSON.stringify({ email, password }));
 
         try {
             const parsed = JSON.parse(stdout);
@@ -184,4 +192,30 @@ export interface Robot {
     'proto'?: string,
     'cap'?: unknown,
   },
+}
+
+/** What the plugin keeps of a robot in `accessory.context.device` (Homebridge saves it to disk). It has no password. */
+export type CachedRobot = Omit<Robot, 'password' | 'info'> & { info: Pick<Robot['info'], 'mac' | 'sw' | 'ver' | 'sku' | 'serialNum'> };
+
+/**
+ * Pick the parts of a robot that are safe and useful to save in Homebridge's accessory cache.
+ *
+ * The custom UI shows these values. The robot password is left out on purpose: the cache file is readable by anything
+ * that can read the Homebridge folder, and the password is not needed there because discovery runs on every start.
+ */
+export function toCachedRobot(robot: Robot): CachedRobot {
+    return {
+        name: robot.name,
+        blid: robot.blid,
+        ip: robot.ip,
+        model: robot.model,
+        multiRoom: robot.multiRoom,
+        info: {
+            mac: robot.info?.mac,
+            sw: robot.info?.sw,
+            ver: robot.info?.ver,
+            sku: robot.info?.sku,
+            serialNum: robot.info?.serialNum,
+        },
+    };
 }

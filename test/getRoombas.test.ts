@@ -3,12 +3,15 @@ import type { Logger, PlatformConfig } from 'homebridge';
 
 // `spawnSync` is the name of the mock for historical reasons; it now stands in for `execFile`, which calls back asynchronously.
 const spawnSync = vi.hoisted(() => vi.fn());
+const stdinEnd = vi.hoisted(() => vi.fn());
 
 vi.mock('child_process', () => ({
     execFile: (command: string, args: string[], options: object, callback: (error: Error | null, stdout: Buffer | null, stderr: Buffer | null) => void) => {
         const result = spawnSync(command, args, options) ?? {};
 
         setImmediate(() => callback(result.error ?? null, result.stdout ?? null, result.stderr ?? null));
+
+        return { stdin: { on: vi.fn(), end: stdinEnd } };
     },
 }));
 
@@ -95,6 +98,18 @@ describe('getRoombas', () => {
         ]);
 
         expect(logged).not.toContain('secret-pw');
+    });
+
+    it('sends the iRobot e-mail and password on stdin, never as command line arguments', async () => {
+        spawnSync.mockReturnValue({ stdout: Buffer.from('[]') });
+
+        await getRoombas('me@example.com', 'cloud-pw', log, {} as unknown as PlatformConfig);
+
+        const [, args] = spawnSync.mock.calls[0];
+
+        expect(JSON.stringify(args)).not.toContain('cloud-pw');
+        expect(JSON.stringify(args)).not.toContain('me@example.com');
+        expect(JSON.parse(stdinEnd.mock.calls[0][0])).toEqual({ email: 'me@example.com', password: 'cloud-pw' });
     });
 
     it('shows the login script error output instead of an empty message', async () => {

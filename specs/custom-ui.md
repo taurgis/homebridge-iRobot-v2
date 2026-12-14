@@ -29,11 +29,13 @@ only a `name`. When the plugin is disabled it shows a banner with an *Enable* bu
   reports failures as an error toast.
 - The page shows the shipped schema form on the Settings tab; it does not duplicate option
   definitions ([[config]]).
-- **Devices tab.** For each cached accessory it shows name, BLID, password, model, address, MAC,
+- **Devices tab.** For each cached accessory it shows name, BLID, model, address, MAC,
   software version, whether rooms are supported, and the number of saved maps and rooms. It reads
-  `accessory.context.device`, which the platform keeps current ([[platform]]). The robot password
-  is shown on purpose: users need it for manual discovery, and the page is behind the Homebridge UI
-  login. Missing values show `N/A`.
+  `accessory.context.device`, which the platform keeps current ([[platform]]). Missing values show
+  `N/A`. The page writes cached values with `textContent`, never `innerHTML`, because the robot name
+  comes from iRobot's cloud and must not be able to inject HTML.
+- The tab shows neither the robot password nor an online/offline state. Neither is in the cache any more:
+  the password is a secret that should not be on disk, and a saved connection state is wrong after a restart.
 
 ## Boundary
 

@@ -83,8 +83,9 @@ cache, and fail with *service communication failure* while the robot is disconne
 
 - One MQTT connection per robot through `@karlvr/dorita980`, protocol version from `info.ver`
   (default 2). Robots allow a single client at a time.
-- **Connected means a live session.** `context.connected` becomes true on the `connect` event and
-  false on `offline` and `close`. The `reconnect` event only says an attempt started, so it does not
+- **Connected means a live session.** The private field `connected` becomes true on the `connect` event and
+  false on `offline` and `close`. It is not kept in `accessory.context`, because Homebridge saves that to disk and a
+  saved flag would be wrong after a restart. The `reconnect` event only says an attempt started, so it does not
   set the flag.
 - **Ciphers.** Two cipher suites are tried in order, `AES128-SHA256` then `TLS_AES_256_GCM_SHA384`.
   A TLS error or "identifier rejected" moves to the next one and reconnects. `j` series robots start
