@@ -286,7 +286,7 @@ describe('cached services', () => {
         const second = createHarness({}, { name: 'New name' }, first.hapAccessory as never);
 
         expect(second.service(Service.Battery, 'Battery-Service')).toBe(battery);
-        expect(battery.displayName).toBe("New name's Battery");
+        expect(battery.displayName).toBe('New name\'s Battery');
         expect(first.hapAccessory.services.filter(s => s.UUID === Service.Battery.UUID)).toHaveLength(1);
     });
 

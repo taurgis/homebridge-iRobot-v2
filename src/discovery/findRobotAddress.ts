@@ -51,13 +51,13 @@ export async function findRobotAddress(blid: string, options: FindRobotAddressOp
 function askOnce(blid: string, { waitMs = 5000, address = '255.255.255.255', port = 5678, onError }: FindRobotAddressOptions): Promise<RobotLookup | undefined> {
     return new Promise((resolve) => {
         const socket = dgram.createSocket('udp4');
-        let finished = false;
+        let isFinished = false;
 
         const finish = (result: RobotLookup | undefined) => {
-            if (finished) {
+            if (isFinished) {
                 return;
             }
-            finished = true;
+            isFinished = true;
             clearTimeout(timer);
             socket.close();
             resolve(result);

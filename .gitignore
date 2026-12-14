@@ -123,3 +123,6 @@ dist
 .thinkrail/
 .claude/settings.local.json
 docker/*.tgz
+
+# JetBrains IDE settings
+.idea/

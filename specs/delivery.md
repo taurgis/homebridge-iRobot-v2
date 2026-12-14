@@ -11,8 +11,8 @@ tags: [.github/workflows, package.json, docs, scripts, CONTRIBUTING.md]
 
 ## Checks
 
-Five checks: `node scripts/spec-graph-check.mjs` (the spec graph), `npm run lint` (ESLint, no
-warnings), `npm run typecheck`, `npm test` (Vitest) and `npm run build`. CI (`build.yml`) runs all
+Five checks: `node scripts/spec-graph-check.mjs` (the spec graph), `npm run lint` (ESLint over the whole repository: `src`, `test`, `tools`, `scripts`; no
+warnings; one style with 4 spaces, single quotes and semicolons; naming rules for types, variables and functions), `npm run typecheck`, `npm test` (Vitest) and `npm run build`. CI (`build.yml`) runs all
 five on Node 20, 22, 24 and 26 for pushes to `develop` and `master`, for pull requests, and on
 demand. The supported Node range is in `engines` of `package.json` (^20.19, ^22.13, ^24, ^26) and
 must match the CI matrix. A second job (`e2e.yml`) starts Homebridge 2 and the mock in Docker and
