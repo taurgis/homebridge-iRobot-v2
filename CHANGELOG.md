@@ -1,3 +1,172 @@
+### 4.0.0
+
+This is a big release: a cleaner code base, many fixes found by new end-to-end tests, and a few breaking changes. Read **Breaking changes** before you update.
+
+**Breaking changes**
+- Node.js 20 is no longer supported (end of life since April 2026). You need Node.js 22.13, 24 or 26, the lines the Homebridge team supports.
+- Homebridge 2.0 or newer is required. On Homebridge 1.x, stay on the previous plugin version.
+- `status` and `eveStatus` default to `auto`: the Roomba shows as on while any cleaning cycle (`clean`, `quick`, `spot`) runs. Before, only `clean` counted, so 600 and 900 series never showed as on.
+- The robot password is no longer saved in Homebridge's accessory cache. The old value is removed from disk the next time the plugin starts. The Devices tab of the settings page no longer shows the password or an online/offline state.
+- Service names are shorter and some changed: `<robot> Battery`, `<robot> Bin Filter`, `<robot> Bin Contact`, `<robot> Bin Motion`, and room switches are `<robot name> Room <id>` (`Zone` for zones, `Map <n>` when there is more than one map). Existing services are renamed at the next start, so automations that use them by name may need a look.
+- Internal: robot details in the accessory cache moved from `context.device` to `context.robot` (renamed automatically), and discovery runs inside the plugin process, so the helper scripts are gone.
+
+**New**
+- A cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1 to 3) on a Braava. The option `fanSpeed` (default `true`) hides it.
+- `accessoryType` (`fan` or `switch`), so "turn on the fan" in Siri no longer starts the Roomba (#44).
+- Newer models work without a code change: room support is read from the robot's own capabilities.
+- Robot errors are logged once, with the iRobot app text.
+- The settings form is grouped into Account, Display, Behavior and Advanced, with short descriptions. No option was renamed or removed.
+- The plugin keeps meeting the requirements of *Verified by Homebridge*: the `supports-hap` keyword is added and the settings page no longer loads a picture from another site.
+
+**Fixed**
+- Room-by-room cleaning failed with error 32 (#39); the map version is now refreshed on every update.
+- The *Robots* list in the settings was empty, so robots could not be added or edited.
+- A setting of the wrong kind in a hand-written `config.json` (for example `"fanSpeed": "yes"`) stopped all state updates. It now falls back to the default.
+- The same `blid` twice in `roombas` made two connections fight over the robot. Only the first entry is used.
+- Bin sensors, the stuck sensor and room switches stayed in the Home app after you turned them off. A robot removed from `roombas` stayed as a dead tile. Both are cleaned up at the next start (with a cloud login nothing is removed, so a failed login never wipes your setup).
+- A command to a robot that is not connected is refused ("No Response") instead of being dropped.
+- Turning the robot on within 5 seconds of turning it off no longer sends it back to the dock.
+- After a connection storm (for example a router restart) the plugin waited a flat 5 minutes. It now waits 30 seconds, then 1, 2 and 5 minutes.
+- A missing or out-of-range battery level no longer reaches HomeKit; the bin filter tile no longer shows an empty "%".
+- Closing a robot connection always ends the old client, so no second client keeps running. Room switches keep their change listener, and a map update no longer clears selected rooms.
+- Security: the iRobot e-mail and password are not passed on a command line any more, and the password is sent in the request body, never in a URL.
+
+**Behind the scenes**
+- The code is split into `src/accessory/` and `src/discovery/`, fully typed and linted, with specs in `specs/` that describe what each part is for.
+- A mock Roomba (all six model families, a control API, a mock iRobot cloud and a second client on the robot's one connection) and five Docker end-to-end suites test the plugin in a real Homebridge, also against the Homebridge beta.
+
+### 3.2.5-alpha.6 
+- Added extra logging on extra step after stop + Adjusted how it is executed
+
+
+### 3.2.5-alpha.5 
+- Add zone type to the activerooms checks 
+
+
+### 3.2.5-alpha.3 
+* Implemented cypher rotation to enable connections to Roombas using non-default cyphers
+
+
+### 3.2.5-alpha.2 
+* Updated Roomba library
+
+
+### 3.2.5-alpha.1 
+Fix script execution on Windows.
+
+
+### 3.2.5-alpha.0 
+- Add zone type checks
+
+
+### 3.2.4 
+- Conduct account checks only when needed.
+- Introduced sanity checks to avoid complete app failure when configuration files are incomplete.
+
+
+### 3.2.4-alpha.2 
+- Add checks to the manual config that can cause a fatal crash
+
+
+### 3.2.4-alpha.0 
+- Update email and password check to not run when doing manual config
+
+
+### 3.2.3 
+- Added a fallback mechanism to the iRobot login system to first check authentication URL 1, and if it fails, fall back to URL 2
+
+
+### 3.2.2
+- Catch error when logging in to iRobot to prevent full crash
+
+
+### 3.2.1 
+- Remove preinstall script (unnecessary global install)
+
+
+### 3.2.0 
+* Bugfixes
+* Code cleanup
+* Prepare for Homebridge v2
+* Update user_pmapv_id when a change has been detected (usually when a map update suggestion was accepted, or a re-mapping has happened)
+* Preserve region parameters if present to prevent unusable room switches
+* When smart map is updated, update region information so that the switches in Homekit keep working
+
+
+
+### 3.2.0-alpha.8 
+- Cleanup of the code
+
+
+### 3.2.0-alpha.7 
+* No changes
+
+
+### 3.2.0-alpha.5 
+* Update user_pmapv_id when a change has been detected (usually when a map update suggestion was accepted, or a re-mapping has happened)
+
+
+### 3.2.0-alpha.4 
+* Minor bugfix + less logging
+
+
+### 3.2.0-alpha.3 
+* Preserve region parameters if present to prevent unusable room switches
+
+
+### 3.2.0-alpha.2 
+* Update dependencies to fix ID error
+
+
+### 3.2.0-alpha.1 
+* When smart map is updated, update region information (fix attempt 1) so that the switches in Homekit keep working
+
+
+### 3.1.0 
+Release 3.1.0
+
+
+### 3.1.0-alpha.13 
+* Check for presence of bin on Roomba update messages as models such as M6 don't have a bin.
+
+
+### 3.1.0-alpha.8 
+* Improve logging
+
+
+### 3.1.0-alpha.7 
+* Added extra logging for status updates from Roombo
+* Code cleanup
+
+
+### 3.1.0-alpha.6 
+* Rework info logging
+
+
+### 3.1.0-alpha.5 
+* Remove unnecessary INFO logging when HomeKit asks for the latest status of the accessory.
+
+
+### 3.1.0-alpha.4 
+* Battery percentage information wrong on M6 investigation
+
+
+### 3.1.0-alpha.3 
+* Experiment: Rework MQTT to prevent spams in the logs (when offline no longer force disconnect and reconnect)
+
+
+### 3.1.0-alpha.2 
+* Add multiroom support for m6
+
+
+### 3.1.0-alpha.1 
+- No longer add m6 as a bad roomba by default
+
+
+### 3.0.1 
+* Update package information for Homebridge verification
+
+
 ### 3.0.0 
 * Release of 3.0.0
 

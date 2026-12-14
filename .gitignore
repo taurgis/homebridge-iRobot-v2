@@ -119,3 +119,13 @@ dist
 .yarn/unplugged
 .yarn/build-state.yml
 .pnp.*
+# ThinkRail task-specs, PR drafts and review scratch (see AGENTS.md)
+.thinkrail/
+.claude/settings.local.json
+docker/*.tgz
+
+# JetBrains IDE settings
+.idea/
+
+# Screenshots made by npm run screenshots
+screenshots

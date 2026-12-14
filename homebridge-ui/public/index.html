@@ -1,5 +1,5 @@
 <p class="text-center">
-  <img src="https://user-images.githubusercontent.com/75853497/143301930-e2f3bc9a-9f0d-4e03-95f8-c69769712ca5.png"
+  <img src="logo.png"
     alt="homebridge-irobot logo" style="width: 60%;" />
 </p>
 <div id="pageIntro" class="text-center" style="display: none;">
@@ -43,17 +43,9 @@
         </tr>
       </thead>
       <tbody>
-        <tr style="display: none;">
-          <th scope="row">Status</th>
-          <td id="status">Undefined</td>
-        </tr>
         <tr>
           <th scope="row">Blid</th>
           <td id="blid">Undefined</td>
-        </tr>
-        <tr>
-          <th scope="row">Password</th>
-          <td id="password">Undefined</td>
         </tr>
         <tr>
           <th scope="row">IP Address</th>
@@ -169,10 +161,7 @@
         document.getElementById('menuSettings').classList.add('btn-primary')
         document.getElementById('pageSupport').style.display = 'none'
         document.getElementById('pageDevices').style.display = 'block'
-        const cachedAccessories =
-          typeof homebridge.getCachedAccessories === 'function'
-            ? await homebridge.getCachedAccessories()
-            : await homebridge.request('/getCachedAccessories')
+        const cachedAccessories = await homebridge.getCachedAccessories()
         if (cachedAccessories.length > 0) {
           cachedAccessories.sort((a, b) => {
             return a.displayName.toLowerCase() > b.displayName.toLowerCase()
@@ -194,22 +183,20 @@
           homebridge.showSpinner()
           const thisAcc = cachedAccessories.find(x => x.UUID === UUID)
           const context = thisAcc.context
-          document.getElementById('displayName').innerHTML = thisAcc.displayName || 'N/A'
-          document.getElementById('blid').innerHTML = context.device.blid || 'N/A'
-          document.getElementById('password').innerHTML = context.device.password || 'N/A'
-          document.getElementById('status').innerHTML = (context.connected || false)
-            ? '<i class="fas fa-circle mr-1 green-text"></i> Online'
-            : '<i class="fas fa-circle mr-1 red-text"></i> Offline'
-          document.getElementById('model').innerHTML = context.device.model || 'N/A'
-          document.getElementById('ip_address').innerHTML = context.device.ip || 'N/A'
-          document.getElementById('mac_address').innerHTML = context.device.info.mac || 'N/A'
-          document.getElementById('sw').innerHRML = context.device.info.sw || 'NA'
-          document.getElementById('room_by_room').innerHTML = context.device.multiRoom || false
+          // `robot` is the current name; old caches (before the plugin started again) still have `device`.
+          const robot = context.robot || context.device || {}
+          document.getElementById('displayName').textContent = thisAcc.displayName || 'N/A'
+          document.getElementById('blid').textContent = robot.blid || 'N/A'
+          document.getElementById('model').textContent = robot.model || 'N/A'
+          document.getElementById('ip_address').textContent = robot.ip || 'N/A'
+          document.getElementById('mac_address').textContent = (robot.info && robot.info.mac) || 'N/A'
+          document.getElementById('sw').textContent = (robot.info && robot.info.sw) || 'N/A'
+          document.getElementById('room_by_room').textContent = String(robot.multiRoom || false)
           document.getElementById('mapCount').style.display = 'none'
           document.getElementById('regionCount').style.display = 'none'
           if (context.maps !== undefined) {
             document.getElementById('mapCount').style.display = 'table-row'
-            document.getElementById('maps').innerHTML = context.maps.length || 0
+            document.getElementById('maps').textContent = String(context.maps.length || 0)
             let regions = 0;
             for (const map of context.maps) {
               if (map.regions !== undefined) {
@@ -218,7 +205,7 @@
             }
             if (regions !== undefined) {
               document.getElementById('regionCount').style.display = 'table-row'
-              document.getElementById('regions').innerHTML = regions
+              document.getElementById('regions').textContent = String(regions)
             }
           }
           document.getElementById('deviceTable').style.display = 'inline-table'

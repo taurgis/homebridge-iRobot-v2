@@ -1,0 +1,52 @@
+name: End-to-end (Docker)
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    name: e2e (Homebridge ${{ matrix.homebridge }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        # `latest` is the Homebridge everybody runs. `beta` is the next release: a failure there is an early warning,
+        # so it does not block a pull request (the job shows as passed, read its log).
+        homebridge: [latest, beta]
+    continue-on-error: ${{ matrix.homebridge == 'beta' }}
+    env:
+      HOMEBRIDGE_IMAGE: homebridge/homebridge:${{ matrix.homebridge }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - run: npm ci
+      - name: Start Homebridge and the mock Roomba
+        run: npm run docker:up
+      - name: Drive the robot through Homebridge
+        run: npm run test:e2e
+      - name: Break the robot on purpose (network loss, broken messages, low battery)
+        run: npm run test:e2e:faults
+      - name: Try every setting and start-up problem
+        run: npm run test:e2e:config
+      - name: Log in to the mock iRobot cloud (good and bad answers)
+        run: npm run test:e2e:cloud
+      - name: Start five more robots (one of every model)
+        run: docker compose --profile fleet up -d --build
+      - name: Drive all six robots through Homebridge
+        run: npm run test:e2e:fleet
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose --profile fleet logs --no-color
+      - name: Stop the stack
+        if: always()
+        run: npm run docker:down

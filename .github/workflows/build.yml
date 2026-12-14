@@ -1,59 +1,30 @@
-name: Build and Lint
+name: Build, lint and test
+
+permissions:
+  contents: read
 
 on:
   push:
-    branches: [ develop ]
-    paths: [ src/**, .github/workflows/build.yml ]
+    branches: [develop, master]
   pull_request:
-    branches: [ develop ]
-    paths: [ src/** ]
   workflow_dispatch:
 
-
 jobs:
-  build:
+  ci:
     runs-on: ubuntu-latest
-
     strategy:
+      fail-fast: false
       matrix:
-        # the Node.js versions to build on
-        node-version: [16.x, 18.x, 20.x]
-
+        node-version: [22.x, 24.x, 26.x]
     steps:
-      - uses: actions/checkout@v2
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Build the project
-        run: npm run build
-        env:
-          CI: true
-
-
-  lint:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        # the Node.js versions to build on
-        node-version: [16.x, 18.x, 20.x]
-
-    steps:
-      - uses: actions/checkout@v2
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v2
-        with:
-          node-version: ${{ matrix.node-version }}
-
-      - name: Install dependencies
-        run: npm install
-
-      - name: Lint the project
-        run: npm run lint
+          cache: npm
+      - run: npm ci
+      - run: node scripts/spec-graph-check.mjs
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

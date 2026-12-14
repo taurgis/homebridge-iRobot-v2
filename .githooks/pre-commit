@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Fast checks before a commit. Turn them on once per clone with:
+#   git config core.hooksPath .githooks
+# Skip once with `git commit --no-verify`; CI runs the same checks and is the one that holds.
+set -euo pipefail
+
+# Spec graph: a commit that stages spec files must keep the graph valid (duplicate ids,
+# dangling links, parent cycles). Same gate as the Claude Code hooks.
+if command -v node > /dev/null; then
+  node scripts/spec-graph-check.mjs --staged || {
+    echo "pre-commit: spec graph invalid, see findings above" >&2
+    exit 1
+  }
+else
+  echo "pre-commit: node not found, spec graph not checked." >&2
+fi
+
+# Lint and typecheck only when TypeScript or the lint/TS config changed.
+# Not `grep -q`: it exits on the first match, git diff gets SIGPIPE, and pipefail skips the checks.
+git diff --cached --name-only --diff-filter=ACMR \
+  | grep -E '^(src/.*\.ts|tsconfig\.json|eslint\.config\.mjs|package\.json)$' > /dev/null || exit 0
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules missing (run npm ci), lint and typecheck skipped." >&2
+  exit 0
+fi
+
+npm run --silent lint || { echo "pre-commit: npm run lint failed (try npm run lint:fix)" >&2; exit 1; }
+npm run --silent typecheck || { echo "pre-commit: npm run typecheck failed" >&2; exit 1; }

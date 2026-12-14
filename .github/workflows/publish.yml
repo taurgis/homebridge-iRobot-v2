@@ -2,6 +2,10 @@
 # For more information see: https://help.github.com/actions/language-and-framework-guides/publishing-nodejs-packages
 
 name: Package
+permissions:
+  contents: write
+  id-token: write
+  pull-requests: write
 on:
   release:
     types: [published]
@@ -10,15 +14,20 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
       - name: Setup node file to publish to npm
-        uses: actions/setup-node@v2
+        uses: actions/setup-node@v4
         with:
-          node-version: '16.x'
+          node-version: '22.x'
           registry-url: 'https://registry.npmjs.org'
 
+      # The notes may already be in CHANGELOG.md (a release that was prepared in a pull request): then they are not added twice.
       - name: Update changelog
         run: |
+          if grep -qxF "### ${{ github.event.release.name }}" CHANGELOG.md; then
+            echo "CHANGELOG.md already has the notes of this release"
+            exit 0
+          fi
           x=`printf "### ${{ github.event.release.name }} \n"; echo "${{ github.event.release.body }}"; printf '\n\n'; cat CHANGELOG.md`
           echo "$x" > CHANGELOG.md
 
@@ -30,10 +39,10 @@ jobs:
           git config --local user.name "github-actions"
           git add --all
           if [ -z "$(git status --porcelain)" ]; then 
-             echo "::set-output name=push::false"
+             echo "push=false" >> "$GITHUB_OUTPUT"
           else
              git commit -m "Updated Changelog" -a
-             echo "::set-output name=push::true"
+             echo "push=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Update Package Version
@@ -41,8 +50,8 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "github-actions"
           git add --all
-          npm version ${{ github.event.release.tag_name }}
-          git tag -d ${{ github.event.release.tag_name }}
+          npm version ${{ github.event.release.tag_name }} --allow-same-version
+          git tag -d ${{ github.event.release.tag_name }} || true
 
       - name: Push changes
         #if: steps.commit.outputs.push == 'true'
@@ -51,16 +60,25 @@ jobs:
            github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Publish Beta to npm
-        if: github.event.release.prerelease == true
-        run: npm publish --tag=alpha --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Lint, test and build
+        run: |
+          npm run lint
+          npm test
+          npm run build
 
+      # A version with a prerelease suffix (3.2.5-alpha.4) must never take the "latest" dist-tag, otherwise
+      # Homebridge offers it as an upgrade to stable users (issue #53). Decide on the version, not on the
+      # "prerelease" checkbox of the GitHub release.
       - name: Publish to npm
-        if: github.event.release.prerelease == false
-        run: npm publish --provenance --access public
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$VERSION" in
+            *-*) TAG=alpha ;;
+            *) TAG=latest ;;
+          esac
+          echo "Publishing $VERSION with dist-tag $TAG"
+          npm publish --tag="$TAG" --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
