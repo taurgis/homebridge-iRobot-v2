@@ -1,3 +1,6 @@
+### Unreleased (2)
+- Added a cleaning power slider on the fan: Eco, Automatic and Performance on Roombas with carpet boost, and pad wetness (1-3) on a Braava. New option `fanSpeed` (default `true`) hides it. The new logic lives in `src/cleaningPower.ts`.
+
 ### Unreleased
 - **Changed (breaking):** `status` and `eveStatus` default to `auto`: the Roomba is on while any cleaning cycle (`clean`, `quick`, `spot`) runs. Before, only `clean` counted, so 600 and 900 series never showed as on.
 - Robot errors are logged once with the iRobot app text (new `src/errors.ts`).
