@@ -1,4 +1,4 @@
-import { spawnSync } from 'child_process';
+import { execFile } from 'child_process';
 import { Logger, PlatformConfig } from 'homebridge';
 
 /** The cloud login makes two HTTPS calls; it should never take this long. */
@@ -8,22 +8,31 @@ const CLOUD_LOGIN_TIMEOUT_MS = 60_000;
 const ADDRESS_LOOKUP_TIMEOUT_MS = 40_000;
 
 /**
- * Run one of the discovery scripts and return what it printed.
+ * Run one of the discovery scripts and resolve with what it printed.
  *
- * The script runs with the same Node that runs Homebridge (`process.execPath`), so it also works when `node` is not on the PATH.
- * A script that does not finish in time is stopped.
+ * The script runs in its own process, so waiting for it does not block Homebridge. It uses the same Node that runs
+ * Homebridge (`process.execPath`), so it also works when `node` is not on the PATH. A script that does not finish in
+ * time is stopped. This never rejects: a script that cannot start, exits with an error or is stopped just gives
+ * whatever text it printed before.
  *
  * @param script - File name in `scripts/`
  * @param args - Arguments for the script
  * @param timeout - Milliseconds before the script is stopped
  */
-function runScript(script: string, args: string[], timeout: number): { stdout: string, stderr: string } {
-    const result = spawnSync(process.execPath, [__dirname + '/scripts/' + script, ...args], { timeout });
-
-    return { stdout: result.stdout?.toString() ?? '', stderr: result.stderr?.toString() ?? '' };
+function runScript(script: string, args: string[], timeout: number): Promise<{ stdout: string, stderr: string }> {
+    return new Promise((resolve) => {
+        execFile(process.execPath, [__dirname + '/scripts/' + script, ...args], { timeout }, (_error, stdout, stderr) => {
+            resolve({ stdout: stdout?.toString() ?? '', stderr: stderr?.toString() ?? '' });
+        });
+    });
 }
 
-export function getRoombas(email: string, password: string, log: Logger, config: PlatformConfig): Robot[] {
+/**
+ * Turn the config into the list of reachable robots, see the discovery spec.
+ *
+ * @returns The robots that were found; never rejects because of a single robot
+ */
+export async function getRoombas(email: string, password: string, log: Logger, config: PlatformConfig): Promise<Robot[]> {
     let robots: Robot[] = [];
 
     if (config.manualDiscovery) {
@@ -32,14 +41,16 @@ export function getRoombas(email: string, password: string, log: Logger, config:
     } else {
         log.info('Logging into iRobot...');
 
-        const { stdout, stderr } = runScript('getRoombaCredentials.js', [email, password], CLOUD_LOGIN_TIMEOUT_MS);
+        const { stdout, stderr } = await runScript('getRoombaCredentials.js', [email, password], CLOUD_LOGIN_TIMEOUT_MS);
 
         try {
-            robots = JSON.parse(stdout);
+            const parsed = JSON.parse(stdout);
 
-            if (!Array.isArray(robots)) {
+            if (!Array.isArray(parsed)) {
                 throw new Error('Not a list of robots');
             }
+
+            robots = parsed;
 
             // Never log the parsed output: it holds the password of every robot on the account.
             log.debug('iRobot login succeeded, robots found:', robots.length);
@@ -50,54 +61,56 @@ export function getRoombas(email: string, password: string, log: Logger, config:
         }
     }
 
-    const goodRoombas: Robot[] = [];
-    const badRoombas: Robot[] = [];
-
-    robots.forEach(robot => {
-        if (!robot.name || !robot.blid || !robot.password) {
-            log.error('Skipping configuration for roomba:', robot.name, 'due to missing name, blid or password');
-            return;
-        }
-
-        if (hasManualSettings(robot)) {
-            log.info('Using the address and model from the config for roomba:', robot.name);
-
-            robot.model = robot.model || getModel(robot.info?.sku ?? '');
-            robot.multiRoom = robot.multiRoom ?? getMultiRoom(robot.model);
-            robot.info = { ...robot.info, sw: robot.info?.sw ?? '' };
-
-            goodRoombas.push(robot);
-        } else {
-            log.info('Configuring roomba:', robot.name);
-
-            const robotIP = runScript('getRoombaIP.js', [robot.blid], ADDRESS_LOOKUP_TIMEOUT_MS).stdout;
-
-            try {
-                const robotInfo = JSON.parse(robotIP);
-
-                robot.ip = robotInfo.ip;
-                delete robotInfo.ip;
-                robot.model = getModel(robotInfo.sku);
-                robot.multiRoom = getMultiRoom(robot.model, robotInfo.cap);
-                robot.info = robotInfo;
-
-                goodRoombas.push(robot);
-            } catch {
-                try {
-                    log.error('Failed to connect roomba:', robot.name, 'with error:', robotIP);
-                    log.error('This usually happens if the Roomba is not on the same network as Homebridge, or the Roomba is not reachable from the network');
-                } finally {
-                    badRoombas.push(robot);
-                }
-            }
-        }
-    });
-
-    for (const roomba of badRoombas) {
-        log.warn('Not creating an accessory for unreachable Roomba:', roomba.name);
-    }
+    // Robots are looked up at the same time: each unreachable robot costs about 25 seconds, and they must not add up.
+    const results = await Promise.all(robots.map(robot => configureRobot(robot, log)));
+    const goodRoombas: Robot[] = results.filter((robot): robot is Robot => robot !== undefined);
 
     return goodRoombas;
+}
+
+/**
+ * Complete one robot with its address, model and room support.
+ *
+ * @returns The robot, or `undefined` when it is skipped (missing credentials) or unreachable
+ */
+async function configureRobot(robot: Robot, log: Logger): Promise<Robot | undefined> {
+    if (!robot.name || !robot.blid || !robot.password) {
+        log.error('Skipping configuration for roomba:', robot.name, 'due to missing name, blid or password');
+
+        return undefined;
+    }
+
+    if (hasManualSettings(robot)) {
+        log.info('Using the address and model from the config for roomba:', robot.name);
+
+        robot.model = robot.model || getModel(robot.info?.sku ?? '');
+        robot.multiRoom = robot.multiRoom ?? getMultiRoom(robot.model);
+        robot.info = { ...robot.info, sw: robot.info?.sw ?? '' };
+
+        return robot;
+    }
+
+    log.info('Configuring roomba:', robot.name);
+
+    const robotIP = (await runScript('getRoombaIP.js', [robot.blid], ADDRESS_LOOKUP_TIMEOUT_MS)).stdout;
+
+    try {
+        const robotInfo = JSON.parse(robotIP);
+
+        robot.ip = robotInfo.ip;
+        delete robotInfo.ip;
+        robot.model = getModel(robotInfo.sku);
+        robot.multiRoom = getMultiRoom(robot.model, robotInfo.cap);
+        robot.info = robotInfo;
+
+        return robot;
+    } catch {
+        log.error('Failed to connect roomba:', robot.name, 'with error:', robotIP);
+        log.error('This usually happens if the Roomba is not on the same network as Homebridge, or the Roomba is not reachable from the network');
+        log.warn('Not creating an accessory for unreachable Roomba:', robot.name);
+
+        return undefined;
+    }
 }
 
 /**

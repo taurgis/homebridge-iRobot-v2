@@ -20,7 +20,8 @@ platform alias and the plugin name (`homebridge-irobot-v2`); both must match `pa
 
 ## Contracts
 
-- **Startup order.** The constructor only waits for Homebridge's `didFinishLaunching` event. Before
+- **Startup order.** The constructor only waits for Homebridge's `didFinishLaunching` event, then
+  runs discovery without blocking it (`discoverDevices` is asynchronous; a failure is logged). Before
   that event Homebridge calls `configureAccessory` once per cached accessory; the platform just
   remembers them.
 - **Discovery gate.** Without `manualDiscovery`, an empty or missing `email` or `password` logs one
