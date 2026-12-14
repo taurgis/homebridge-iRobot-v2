@@ -28,6 +28,11 @@ and room support) and `robot.ts` (the `Robot` types). All of it runs in the plug
 - **Manual discovery (`manualDiscovery: true`).** The robots come straight from `config.roombas`.
   No e-mail, password or cloud contact is needed.
 
+- **One entry per robot.** Two entries with the same `blid` are a mistake: a robot allows one
+  connection, so both would take it from each other forever, and both would claim the same HomeKit
+  identity (the UUID comes from the `blid`). The first entry is kept and the rest are logged as an
+  error and skipped (`withoutDuplicates`).
+
 ## Running in the plugin process
 
 The login and the address lookup are asynchronous (`fetch` and a UDP socket), so Homebridge's event

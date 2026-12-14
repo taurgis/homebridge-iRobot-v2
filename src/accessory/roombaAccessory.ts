@@ -73,14 +73,19 @@ export class RoombaAccessory {
         this.mainService = this.getMainService();
         this.mainService.setPrimaryService(true);
         this.removeCachedSlider();
+        this.removeCachedRoomMode();
         this.powerSlider = new CleaningPowerSlider(
             this.mainService, platform.Characteristic, this.connection, this.log, CleaningPowerSlider.isWanted(platform.config), () => this.requireConnection(),
         );
 
-        if (this.robot.multiRoom && this.accessory.context.maps !== undefined) {
+        if (!this.robot.multiRoom) {
+            // The switches of an earlier run stay in Homebridge's cache when the user turns rooms off.
+            this.roomSwitches.removeAll();
+        } else if (this.accessory.context.maps !== undefined) {
             this.roomSwitches.update();
         }
 
+        this.removeUnwantedCachedSensors();
         this.addBinServices();
         this.batteryService = this.addService(this.platform.Service.Battery, `${robot.name} Battery`, 'Battery-Service');
 
@@ -155,6 +160,46 @@ export class RoombaAccessory {
 
         if (!this.platform.config.fanSpeed && this.mainService.testCharacteristic(slider)) {
             this.mainService.removeCharacteristic(this.mainService.getCharacteristic(slider));
+        }
+    }
+
+    /**
+     * Remove the room mode characteristic (`TargetFanState`) that an earlier run cached, for a robot that no longer has
+     * rooms (`disableMultiRoom`) or that is now a switch. Same reason as the slider: Homebridge keeps it on disk.
+     */
+    private removeCachedRoomMode(): void {
+        const roomMode = this.platform.Characteristic.TargetFanState;
+
+        if ((!this.robot.multiRoom || this.isSwitch) && this.mainService.testCharacteristic(roomMode)) {
+            this.mainService.removeCharacteristic(this.mainService.getCharacteristic(roomMode));
+        }
+    }
+
+    /**
+     * Remove sensors that an earlier run cached and the settings no longer ask for (`bin`, `ignoreMultiRoomBin`,
+     * `hideStuckSensor`). Homebridge keeps services on disk between runs, so without this a sensor the user switched off
+     * would stay in the Home app.
+     */
+    private removeUnwantedCachedSensors(): void {
+        const wanted = new Set<string>();
+
+        if (this.binSensorTypes.includes('filter')) {
+            wanted.add('Filter-Bin');
+        }
+        if (this.binSensorTypes.includes('contact')) {
+            wanted.add('Contact-Bin');
+        }
+        if (this.binSensorTypes.includes('motion')) {
+            wanted.add('Motion-Bin');
+        }
+        if (!this.platform.config.hideStuckSensor) {
+            wanted.add('Stuck-MotionSensor');
+        }
+
+        for (const service of [...this.accessory.services]) {
+            if (service.subtype && ['Filter-Bin', 'Contact-Bin', 'Motion-Bin', 'Stuck-MotionSensor'].includes(service.subtype) && !wanted.has(service.subtype)) {
+                this.accessory.removeService(service);
+            }
         }
     }
 

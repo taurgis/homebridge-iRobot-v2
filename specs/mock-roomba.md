@@ -5,7 +5,7 @@ title: Mock Roomba — a simulated robot for tests and Docker
 status: active
 parent: architecture
 references: [cleaning-power, rooms, errors, delivery]
-tags: [tools/mock-roomba, docker-compose.yml, test/mockRobot.test.ts, test/mockRoomba.test.ts, scripts/e2e-docker.mjs, scripts/e2e-fleet.mjs, scripts/lib/e2e.mjs, scripts/screenshots-docker.mjs]
+tags: [tools/mock-roomba, docker-compose.yml, test/mockRobot.test.ts, test/mockRoomba.test.ts, scripts/e2e-docker.mjs, scripts/e2e-fleet.mjs, scripts/e2e-faults.mjs, scripts/e2e-config.mjs, scripts/lib/e2e.mjs, scripts/screenshots-docker.mjs]
 ---
 
 # Mock Roomba
@@ -30,7 +30,9 @@ from the real thing, so changes can be tested and shown without hardware. Decisi
   HTTP so a script or `curl` can change the robot while Homebridge is connected: `GET /status`; `POST`
   `/error`, `/stuck`, `/clear-error`, `/bin`, `/battery`, `/tank`, `/command` (as if from the iRobot app),
   `/tick`, `/mission-minutes`, `/bump-map`, `/drop` (close the client), `/offline` (refuse connections for N
-  seconds), `/raw` (publish any text as a state message) and `/raw-state`. Each `POST` publishes the new state.
+  seconds), `/freeze` (go silent without closing the connection, like a robot whose Wi-Fi died), `/raw` (publish any
+  text as a state message) and `/raw-state`. Each `POST` publishes the new state, except the `/raw` routes: they
+  publish exactly what was asked, so a real state message does not overwrite it.
 - `models.mjs` — profiles (`i7`, `j7`, `s9`, `980`, `690`, `m6`); each reports only the fields and
   capabilities that family has. `errors.mjs` — the error table for log text.
 
@@ -55,8 +57,8 @@ from the real thing, so changes can be tested and shown without hardware. Decisi
   own BLID, address and control port (9001 is the default robot, 9002 to 9006 the fleet).
 - `npm test` starts it on a random port and drives it with `@karlvr/dorita980`; `test/mockRobot.test.ts`
   tests the state machine directly.
-- `npm run test:e2e` and `npm run test:e2e:fleet` drive the plugin inside Homebridge against it
-  ([[delivery]]). `npm run screenshots` takes screenshots of the Homebridge UI (tiles and settings form).
+- `npm run test:e2e`, `test:e2e:faults`, `test:e2e:config` and `test:e2e:fleet` drive the plugin inside Homebridge
+  against it ([[delivery]], scenario list in [[e2e-scenarios]]). `npm run screenshots` takes screenshots of the Homebridge UI (tiles and settings form).
 
 ## Limits
 

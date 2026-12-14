@@ -329,6 +329,49 @@ describe('cached services', () => {
         expect(second.service(Service.Fanv2, 'Main-Service').testCharacteristic(Characteristic.RotationSpeed)).toBe(false);
     });
 
+    it('removes cached bin sensors and the stuck sensor once the settings turn them off', () => {
+        const first = createHarness({ bin: 'filter:contact:motion' });
+
+        expect(first.service(Service.ContactSensor, 'Contact-Bin')).toBeDefined();
+        expect(first.service(Service.MotionSensor, 'Stuck-MotionSensor')).toBeDefined();
+
+        resetCreated();
+        createHarness({ bin: 'contact', hideStuckSensor: true }, {}, first.hapAccessory as never);
+
+        const subtypes = first.hapAccessory.services.map(service => service.subtype);
+
+        expect(subtypes).toContain('Contact-Bin');
+        expect(subtypes).not.toContain('Filter-Bin');
+        expect(subtypes).not.toContain('Motion-Bin');
+        expect(subtypes).not.toContain('Stuck-MotionSensor');
+    });
+
+    it('removes cached room switches when the robot is no longer treated as one with rooms', () => {
+        const first = createHarness({}, { multiRoom: true });
+
+        first.hapAccessory.context.maps = [{ pmap_id: 'm', user_pmapv_id: 'v', regions }];
+        first.hapAccessory.context.activeRooms = ['2:rid'];
+        first.accessory['roomSwitches'].update();
+        expect(first.hapAccessory.services.filter(service => service.UUID === Service.Switch.UUID && service.subtype !== 'Main-Service').length).toBeGreaterThan(0);
+
+        resetCreated();
+        createHarness({}, { multiRoom: false }, first.hapAccessory as never);
+
+        expect(first.hapAccessory.services.filter(service => service.UUID === Service.Switch.UUID)).toHaveLength(0);
+        expect(first.hapAccessory.context.activeRooms).toEqual([]);
+    });
+
+    it('removes the cached room mode when the robot no longer has rooms', () => {
+        const first = createHarness({}, { multiRoom: true });
+
+        expect(first.service(Service.Fanv2, 'Main-Service').testCharacteristic(Characteristic.TargetFanState)).toBe(true);
+
+        resetCreated();
+        const second = createHarness({}, { multiRoom: false }, first.hapAccessory as never);
+
+        expect(second.service(Service.Fanv2, 'Main-Service').testCharacteristic(Characteristic.TargetFanState)).toBe(false);
+    });
+
     it('keeps the slider when fanSpeed is on or missing', () => {
         const first = createHarness();
 

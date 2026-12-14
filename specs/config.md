@@ -27,6 +27,9 @@ choice the form offers must pass the schema and must be understood by the code.
   default in `resolveConfig` differs from the `default` in the schema, so a new option with a default
   needs both. `resolveConfig` also turns `offAction` into a parsed object and `bin` into a list of
   sensors (`none` becomes an empty list), and falls back to the default for a value of the wrong kind.
+- A value of the wrong kind (`"fanSpeed": "yes"`, `"status": 42`, `"roombas": "none"`) falls back to the
+  default in `resolveConfig`. Without that it would fail later, inside an event handler, where nothing is
+  logged and every state update is silently lost (found by the end-to-end suite, [[e2e-scenarios]]).
 - A change to an option's meaning or default is a breaking change for hand-written configs; say so
   in the pull request and the changelog.
 

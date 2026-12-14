@@ -80,21 +80,26 @@ export function parseBinSensors(setting: unknown): BinSensor[] {
  * @returns A complete copy; `raw` is not changed
  */
 export function resolveConfig(raw: RoombaPlatformConfig): ResolvedConfig {
+    // A value of the wrong kind (a hand-written `"fanSpeed": "yes"`, `"status": 42`) must not reach the rest of the plugin:
+    // it would fail later, inside an event handler, where nobody sees it. It falls back to the default instead.
+    const flag = (value: unknown, fallback: boolean): boolean => typeof value === 'boolean' ? value : fallback;
+    const statusText = (value: unknown): string | boolean => typeof value === 'string' || typeof value === 'boolean' ? value : 'auto';
+
     return {
-        name: raw.name ?? 'iRobot',
-        email: raw.email ?? '',
-        password: raw.password ?? '',
-        manualDiscovery: raw.manualDiscovery ?? false,
-        roombas: raw.roombas ?? [],
+        name: typeof raw.name === 'string' ? raw.name : 'iRobot',
+        email: typeof raw.email === 'string' ? raw.email : '',
+        password: typeof raw.password === 'string' ? raw.password : '',
+        manualDiscovery: flag(raw.manualDiscovery, false),
+        roombas: Array.isArray(raw.roombas) ? raw.roombas.filter((robot) => typeof robot === 'object' && robot !== null) : [],
         accessoryType: raw.accessoryType === 'switch' ? 'switch' : 'fan',
-        fanSpeed: raw.fanSpeed ?? true,
-        lowBattery: typeof raw.lowBattery === 'number' ? raw.lowBattery : 20,
+        fanSpeed: flag(raw.fanSpeed, true),
+        lowBattery: typeof raw.lowBattery === 'number' && Number.isFinite(raw.lowBattery) ? raw.lowBattery : 20,
         offAction: parseOffAction(raw.offAction),
-        status: raw.status ?? 'auto',
-        eveStatus: raw.eveStatus ?? 'auto',
+        status: statusText(raw.status),
+        eveStatus: statusText(raw.eveStatus),
         bin: parseBinSensors(raw.bin),
-        ignoreMultiRoomBin: raw.ignoreMultiRoomBin ?? true,
-        hideStuckSensor: raw.hideStuckSensor ?? false,
-        disableMultiRoom: raw.disableMultiRoom ?? false,
+        ignoreMultiRoomBin: flag(raw.ignoreMultiRoomBin, true),
+        hideStuckSensor: flag(raw.hideStuckSensor, false),
+        disableMultiRoom: flag(raw.disableMultiRoom, false),
     };
 }

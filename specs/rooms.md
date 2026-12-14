@@ -26,6 +26,8 @@ So a room switch appears only after that room has been cleaned once from the iRo
 
 ## Room switches
 
+- A robot without room support (including `disableMultiRoom`) has no room switches: the ones an earlier
+  run cached are removed at the start (`RoomSwitches.removeAll`) and the saved selection is cleared.
 - One `Switch` per region, named `<robot name> Room <region_id>` (`Zone` for type `zid`; with more
   than one saved map `<robot name> Map <n> Room <region_id>`, `n` from 1), subtype
   `<index>:<region_id>:<type>`. The robot name comes first because the Homebridge UI lists every service

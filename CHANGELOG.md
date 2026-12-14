@@ -1,3 +1,10 @@
+### Unreleased (13)
+- **Fixed:** a setting of the wrong kind in a hand-written `config.json` (for example `"status": 42` or `"fanSpeed": "yes"`) made every state update fail silently, so HomeKit never changed. Such values now fall back to the default.
+- **Fixed:** the same `blid` twice in `roombas` created two connections that kept taking the robot from each other. Only the first entry is used; the second is logged as an error.
+- **Fixed:** bin sensors, the stuck sensor and room switches stayed in the Home app after you turned them off (`bin`, `ignoreMultiRoomBin`, `hideStuckSensor`, `disableMultiRoom`). They are removed at the next start.
+- Tests: new end-to-end suites `npm run test:e2e:faults` (network loss, a silent connection, broken and odd messages, missions that end by themselves, low battery, a Homebridge restart) and `npm run test:e2e:config` (wrong password, missing fields, wrong address, every option, wrong value types), with a scenario runner that reports every failure. `npm run test:e2e:all` runs all four. The scenarios are listed in `specs/e2e-scenarios.md`.
+- Mock Roomba: `POST /freeze` (a connection that goes silent without closing); the `/raw` routes no longer get a normal state message after them.
+
 ### Unreleased (12)
 - **Fixed:** the bin filter tile showed an empty "%" in the Homebridge UI. It now reports a filter life of 100 % (room in the bin) or 0 % (bin full).
 - **Fixed:** with manual configuration, a robot removed from `roombas` stayed in the Homebridge cache and in the Home app as a dead tile. It is now removed at the next start. A robot that is still configured but offline is kept. With a cloud login nothing is removed, because a failed login must never wipe your HomeKit setup.
