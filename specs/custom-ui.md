@@ -21,7 +21,7 @@ only a `name`. When the plugin is disabled it shows a banner with an *Enable* bu
 ## Contracts
 
 - The page gets the cached accessories with `homebridge.getCachedAccessories()`, which the
-  Homebridge UI (version 4.37 and later, so every Homebridge 1.8+) provides. There is no fallback
+  Homebridge UI (version 4.37 and later, so every Homebridge 2) provides. There is no fallback
   that reads `cachedAccessories` from disk.
 - The page reads and writes the plugin config through the Homebridge UI API
   (`getPluginConfig`, `updatePluginConfig`, `savePluginConfig`), shows a spinner during work, and

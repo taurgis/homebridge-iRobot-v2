@@ -1,4 +1,4 @@
-import { Characteristic, HAPStatus, Service } from 'hap-nodejs';
+import { Characteristic, HAPStatus, Service } from '@homebridge/hap-nodejs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@karlvr/dorita980', async () => (await import('../helpers/mockDorita')).moduleMock);

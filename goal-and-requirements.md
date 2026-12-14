@@ -19,7 +19,7 @@ opens a local connection to it, and shows it in Home as a fan (or a switch) toge
 an optional bin-full sensor, a stuck sensor and, on robots that keep maps, one switch per room.
 
 The plugin is a maintained continuation of `homebridge-irobot`. It has users on many robot models
-and on Homebridge 1.8+ and 2.x, so compatibility matters more than new features.
+and on Homebridge 2.0+, so compatibility matters more than new features.
 
 ## Problem statement
 

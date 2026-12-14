@@ -1,4 +1,4 @@
-import { Accessory, Characteristic, Service, uuid } from 'hap-nodejs';
+import { Accessory, Characteristic, Service, uuid } from '@homebridge/hap-nodejs';
 import { describe, expect, it, vi } from 'vitest';
 import { RoomSwitches } from '../../src/accessory/roomSwitches';
 import { createRobotLog } from '../../src/accessory/robotLog';

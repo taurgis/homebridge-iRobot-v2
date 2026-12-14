@@ -1,4 +1,4 @@
-import { Accessory, Characteristic, HAPStatus, HapStatusError, Service, uuid } from 'hap-nodejs';
+import { Accessory, Characteristic, HAPStatus, HapStatusError, Service, uuid } from '@homebridge/hap-nodejs';
 import { vi } from 'vitest';
 import { RoombaAccessory } from '../../src/accessory/roombaAccessory';
 import { resolveConfig } from '../../src/config';
