@@ -1,7 +1,7 @@
 import type { CharacteristicValue, PlatformAccessory, Service, WithUUID } from 'homebridge';
 import type { BinSensor } from '../config';
 import { describeError, ERROR_SMART_MAP } from '../errors';
-import type { Robot } from '../getRoombas';
+import type { Robot } from '../discovery/robot';
 import type { RoombaPlatform } from '../platform';
 import { mergeMapUpdate, refreshMapVersions } from '../rooms';
 import type { CleanMissionStatus, LastCommand, RobotState } from '../types/robotState';

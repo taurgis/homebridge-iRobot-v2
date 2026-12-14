@@ -1,6 +1,6 @@
 import type { PlatformConfig } from 'homebridge';
 import { OffAction, parseOffAction } from './offAction';
-import type { Robot } from './getRoombas';
+import type { Robot } from './discovery/robot';
 
 /**
  * Plugin settings: what the user can write in `config.json`, and what the plugin works with after defaults are applied.

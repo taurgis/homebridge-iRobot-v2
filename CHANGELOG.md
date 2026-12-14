@@ -1,3 +1,9 @@
+### Unreleased (7)
+- **Breaking (internal):** discovery runs inside the plugin process. The cloud login uses the built-in `fetch` and the address lookup uses a UDP socket (`src/discovery/`). The two helper scripts in `src/scripts/` are gone, together with the build step that made them executable. The old address script restarted itself, which did not work on Windows; discovery now works on every platform that runs Homebridge.
+- Login errors are typed (`CloudLoginError`) and show a safe message. The iRobot password is sent in the request body, never in a URL or process argument.
+- Renamed: `getRoombas` is `discoverRobots`, `getModel` is `modelFromSku`, `getMultiRoom` is `supportsRoomCleaning`.
+- Tests: the cloud login runs against a fake `fetch`, the address lookup against a fake robot on `127.0.0.1`.
+
 ### Unreleased (6)
 - Refactor: `src/platformAccessory.ts` (942 lines) is split into `src/accessory/`: `roombaAccessory.ts`, `robotConnection.ts`, `roomSwitches.ts`, `homekitState.ts`, `activeStatus.ts`, `binSensors.ts`, `ciphers.ts`, `serviceHelpers.ts` and `robotLog.ts`. Classes are renamed `RoombaPlatform` and `RoombaAccessory`. The `platform` value in `config.json` (`iRobotPlatform`) does not change.
 - Fixed: closing a robot connection (cipher change, retry after a reconnect storm, shutdown) now removes the old client's listeners and always calls `end()`, so no second client keeps running. The retry timer is cancelled on shutdown.

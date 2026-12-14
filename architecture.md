@@ -13,7 +13,7 @@ parent: goal-homebridge-irobot
 ```
 Homebridge ──loads──▶ index.ts ──registers──▶ platform.ts (RoombaPlatform) ◀── config.ts (resolveConfig)
                                                  │ discoverDevices()
-                              getRoombas.ts ◀────┤  (spawns src/scripts/*.js)
+                  discovery/discoverRobots.ts ◀──┤  (cloud login + UDP lookup, in-process)
                                                  │ one per robot
                                                  ▼
                               accessory/roombaAccessory.ts (RoombaAccessory)
@@ -44,12 +44,12 @@ Homebridge. `custom-ui` shares only the cached-accessory data and the config wit
 robot's BLID (its unique id), so a robot keeps its HomeKit identity across restarts, renames and IP
 changes. See [[platform]].
 
-**D2. Discovery runs in child processes.** The credential and IP lookups are small standalone
-scripts, started with `execFile` (a child process that we wait for without blocking) under the same
-Node that runs Homebridge, with a time limit. Their result is JSON on stdout and their problems are
-text on stderr. This keeps the legacy cloud and UDP code out of the plugin process. `discoverDevices`
-is asynchronous, so Homebridge keeps running while robots are looked up, and all robots are looked
-up at the same time. See [[discovery]].
+**D2. Discovery runs inside the plugin process.** The cloud login uses the built-in `fetch`, and the
+address lookup uses a UDP socket from Node's `dgram` module. Both are asynchronous, so Homebridge keeps
+running while they wait, and both have a time limit. Errors are typed (`CloudLoginError`) and have safe
+messages. Earlier versions started two small scripts as child processes; that needed an executable
+build step and a self-restarting script that does not work on Windows. `discoverDevices` is asynchronous
+and all robots are looked up at the same time. See [[discovery]].
 
 **D3. The robot reports state; the plugin never polls.** `@karlvr/dorita980` keeps one MQTT
 connection per robot and emits a `state` event on every robot message. The accessory caches the
@@ -78,8 +78,8 @@ each default with the schema. See [[config]].
 the same change, and tests drive the mock with the real client library. See [[mock-roomba]].
 
 **D8. Plain CommonJS output, Node 20.19+/22.13+/24/26, Homebridge 1.8+ and 2.x.** TypeScript
-compiles to `dist/` as CommonJS. The build copies `src/scripts/` and keeps the files executable (the
-address lookup starts itself again for each retry). See [[delivery]].
+compiles to `dist/` as CommonJS. The build is plain `tsc`: there are no extra scripts to copy or
+make executable. See [[delivery]].
 
 **D9. Cached accessories are never removed by the plugin.** A robot that is off or unreachable at
 startup gets no new accessory, but its cached one stays, so its HomeKit identity, room assignments
@@ -91,7 +91,7 @@ for good in the Homebridge UI. See [[platform]].
 - A robot that cannot be reached at startup gets no new accessory and a warning, and a robot whose
   accessory fails to build is logged and skipped. Neither stops the other robots.
 - Robot credentials, e-mail addresses and passwords must not reach the log (see [[discovery]]).
-  `test/getRoombas.test.ts` checks this for the cloud login.
+  `test/discovery/discoverRobots.test.ts` checks this for the cloud login.
 - Every command to a robot is skipped when the connection is down (the accessory's `connected` field is false; it is never saved in `accessory.context`).
   The flag is true from the MQTT `connect` event until `offline` or `close`; an attempt to
   reconnect does not count as connected.

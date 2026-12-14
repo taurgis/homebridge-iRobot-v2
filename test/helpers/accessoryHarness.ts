@@ -2,7 +2,7 @@ import { Accessory, Characteristic, HAPStatus, HapStatusError, Service, uuid } f
 import { vi } from 'vitest';
 import { RoombaAccessory } from '../../src/accessory/roombaAccessory';
 import { resolveConfig } from '../../src/config';
-import type { Robot } from '../../src/getRoombas';
+import type { Robot } from '../../src/discovery/robot';
 import type { RobotState } from '../../src/types/robotState';
 import { created } from './mockDorita';
 

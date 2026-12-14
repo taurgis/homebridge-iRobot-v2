@@ -2,7 +2,8 @@ import { API, DynamicPlatformPlugin, Logger, PlatformAccessory, PlatformConfig, 
 
 import { RoombaAccessory } from './accessory/roombaAccessory';
 import { resolveConfig, ResolvedConfig } from './config';
-import { getRoombas, Robot, toCachedRobot } from './getRoombas';
+import { discoverRobots } from './discovery/discoverRobots';
+import { Robot, toCachedRobot } from './discovery/robot';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings';
 import type { RoombaContext } from './types/roombaContext';
 
@@ -10,7 +11,7 @@ import type { RoombaContext } from './types/roombaContext';
  * The Homebridge platform of this plugin.
  *
  * Homebridge creates one instance. It restores the accessories it saved in its cache, finds the robots (see
- * `getRoombas`) and creates one `RoombaAccessory` per robot.
+ * `discoverRobots`) and creates one `RoombaAccessory` per robot.
  */
 export class RoombaPlatform implements DynamicPlatformPlugin {
     public readonly Service: typeof Service;
@@ -55,7 +56,7 @@ export class RoombaPlatform implements DynamicPlatformPlugin {
             return;
         }
 
-        const robots = await getRoombas(this.config, this.log);
+        const robots = await discoverRobots(this.config, this.log);
 
         for (const robot of robots) {
             if (this.config.disableMultiRoom) {
