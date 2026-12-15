@@ -53,12 +53,9 @@ jobs:
           npm version ${{ github.event.release.tag_name }} --allow-same-version
           git tag -d ${{ github.event.release.tag_name }} || true
 
-      - name: Push changes
-        #if: steps.commit.outputs.push == 'true'
-        uses: ad-m/github-push-action@master
-        with:
-           github_token: ${{ secrets.GITHUB_TOKEN }}
-
+      # There is no step that pushes back to the repository. The version and the changelog are prepared in a pull request
+      # before the release (see specs/delivery.md), and a push from a release run fails: a release checks out a tag (a
+      # detached HEAD, no branch) and `develop` has moved on by the time the run starts (the API docs are committed there).
       - name: Install Dependencies
         run: npm ci
 
