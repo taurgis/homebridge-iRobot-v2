@@ -32,6 +32,8 @@ package version; a version with a `-` suffix (for example `3.2.5-alpha.6`) is pu
 under the `alpha` tag, any other under `latest`. The workflow also prepends the release notes to
 `CHANGELOG.md`.
 
+The workflow never pushes to the repository (a release run has no branch to push to, and `develop` has moved on). So the version and changelog must already be in `master` when the release is published, as the steps below say. The first 4.0.0 attempt failed at a push step for this reason, before anything reached npm.
+
 To release (the steps a maintainer or an agent follows):
 
 1. Collect the notes in `CHANGELOG.md` under a heading `### <version>` (for example `### 4.0.0`), in plain language: breaking changes first. Set `version` in `package.json` and `package-lock.json` to the same number (`npm version <version> --no-git-tag-version`). Semver: a breaking change means a new major number.
