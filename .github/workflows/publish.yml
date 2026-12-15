@@ -68,6 +68,11 @@ jobs:
       # A version with a prerelease suffix (3.2.5-alpha.4) must never take the "latest" dist-tag, otherwise
       # Homebridge offers it as an upgrade to stable users (issue #53). Decide on the version, not on the
       # "prerelease" checkbox of the GitHub release.
+      # Trusted publishing (OIDC) needs npm 11.5.1 or newer. No NPM_TOKEN is used: npm exchanges the
+      # GitHub identity of this run for a short-lived publish permission (configured on npmjs.com).
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@latest
+
       - name: Publish to npm
         run: |
           VERSION=$(node -p "require('./package.json').version")
@@ -77,5 +82,3 @@ jobs:
           esac
           echo "Publishing $VERSION with dist-tag $TAG"
           npm publish --tag="$TAG" --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
